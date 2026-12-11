@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browse listings · EduMarket</title>
+  <meta name="description" content="EduMarket: buy and sell course notes, textbooks and lab hardware, and book peer tutors on campus.">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-10">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <div class="section-label">The board</div>
+        <h1 class="text-5xl font-black mt-1" id="catalog-title">Browse everything</h1>
+        <p class="text-muted mt-2" id="result-count">&nbsp;</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="sort" class="label mb-0">Sort</label>
+        <select id="sort" class="input w-auto py-2">
+          <option value="new">Newest</option>
+          <option value="popular">Most viewed</option>
+          <option value="rating">Top rated</option>
+          <option value="price_asc">Price: low to high</option>
+          <option value="price_desc">Price: high to low</option>
+        </select>
+        <button class="btn md:hidden" id="filter-toggle">Filters</button>
+      </div>
+    </div>
+
+    <div class="mt-8 grid md:grid-cols-[260px_1fr] gap-8 items-start">
+      <aside id="filters" class="panel p-5 space-y-5 hidden md:block md:sticky md:top-24">
+        <form id="filter-form" class="space-y-5">
+          <div>
+            <label class="label" for="f-q">Keyword</label>
+            <input id="f-q" name="q" class="input" placeholder="Title, topic, code">
+          </div>
+          <fieldset>
+            <legend class="label">Type</legend>
+            <div class="flex flex-col gap-1.5 text-sm" id="f-category">
+              <label class="flex items-center gap-2"><input type="radio" name="category" value="" checked class="accent-chalk"> All types</label>
+              <label class="flex items-center gap-2"><input type="radio" name="category" value="notes" class="accent-chalk"> Digital notes</label>
+              <label class="flex items-center gap-2"><input type="radio" name="category" value="textbook" class="accent-chalk"> Textbooks</label>
+              <label class="flex items-center gap-2"><input type="radio" name="category" value="hardware" class="accent-chalk"> Lab hardware</label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="label" for="f-dept">Department</label>
+            <select id="f-dept" name="dept" class="input"><option value="">All departments</option></select>
+          </div>
+          <div>
+            <label class="label" for="f-course">Course code</label>
+            <select id="f-course" name="course" class="input"><option value="">All courses</option></select>
+          </div>
+          <div>
+            <span class="label">Budget (৳)</span>
+            <div class="flex items-center gap-2">
+              <input name="min" type="number" min="0" class="input" placeholder="Min" aria-label="Minimum price">
+              <span class="font-mono">to</span>
+              <input name="max" type="number" min="0" class="input" placeholder="Max" aria-label="Maximum price">
+            </div>
+          </div>
+          <div>
+            <label class="label" for="f-rating">Seller rating</label>
+            <select id="f-rating" name="rating" class="input">
+              <option value="">Any rating</option>
+              <option value="4">★ 4 and up</option>
+              <option value="3">★ 3 and up</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn btn-primary flex-1">Apply</button>
+            <button type="reset" class="btn" id="reset-btn">Reset</button>
+          </div>
+        </form>
+      </aside>
+
+      <section>
+        <div id="active-filters" class="flex flex-wrap gap-2 mb-5"></div>
+        <div id="grid" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div class="skeleton h-80"></div><div class="skeleton h-80"></div><div class="skeleton h-80"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module" src="/js/pages/catalog.js"></script>
+</body>
+</html>

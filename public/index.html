@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus notes, books & tutors · EduMarket</title>
+  <meta name="description" content="EduMarket: buy and sell course notes, textbooks and lab hardware, and book peer tutors on campus.">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="flex-1">
+    <!-- HERO -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-12 lg:pt-20 pb-16 grid lg:grid-cols-[1.15fr_1fr] gap-12 items-center">
+      <div>
+        <span class="chip bg-mint">Southeast University · campus only</span>
+        <h1 class="mt-5 text-5xl sm:text-6xl lg:text-7xl font-black leading-[0.95]">
+          The campus stall for everything you need to <span class="marker">pass.</span>
+        </h1>
+        <p class="mt-6 text-lg text-muted max-w-xl leading-relaxed">
+          Unlock a senior's PDF notes the second you check out, pick up last semester's textbook at the library gate,
+          or book an hour with someone who aced the course.
+        </p>
+        <form action="/catalog.html" class="mt-8 flex flex-col sm:flex-row gap-3 max-w-xl">
+          <label class="sr-only" for="hero-q">Course code or title</label>
+          <div class="relative flex-1">
+            <input id="hero-q" name="q" class="input text-base py-3.5 pl-11 shadow-hard" placeholder="Try CSE 221 or “calculus”">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" data-icon="search"></span>
+          </div>
+          <button class="btn btn-primary btn-lg">Find it</button>
+        </form>
+        <div class="mt-5 flex flex-wrap items-center gap-2" id="hot-courses">
+          <span class="section-label mr-1">Popular:</span>
+        </div>
+      </div>
+
+      <!-- pinned-board composition -->
+      <div class="relative h-[440px] hidden sm:block" aria-hidden="true">
+        <div class="absolute left-[4%] top-[2%] w-[58%] panel rotate-[-5deg] overflow-hidden">
+          <div class="bg-highlight cover-lines border-b-2 border-ink p-4 h-36 flex flex-col justify-between">
+            <span class="self-start font-mono text-[11px] font-semibold uppercase tracking-widest bg-card border-2 border-ink rounded px-1.5">Notes</span>
+            <span class="font-display font-black text-4xl">CSE 221</span>
+          </div>
+          <div class="p-4"><div class="font-semibold">DBMS complete notes</div>
+            <div class="mt-3 flex items-center justify-between"><span class="price-tag">৳150</span><span class="font-mono text-xs">★ 4.7</span></div></div>
+          <span class="absolute top-2 left-1/2 w-4 h-4 rounded-full bg-coral border-2 border-ink"></span>
+        </div>
+        <div class="absolute right-[2%] top-[14%] w-[52%] ticket rotate-[4deg] bg-mint">
+          <div class="ticket-stub py-5"><span class="font-mono text-[10px] uppercase">Thu</span><span class="font-display font-black text-3xl">16</span><span class="font-mono text-[10px]">4 PM</span></div>
+          <div class="p-4"><div class="section-label text-ink/70">Peer tutoring</div><div class="font-semibold mt-1">Algorithms, 1 hour</div><div class="font-mono text-xs mt-2">৳300 · Library room 2</div></div>
+        </div>
+        <div class="absolute left-[18%] bottom-[2%] w-[56%] panel rotate-[2deg] p-4 bg-sky cover-grid">
+          <div class="flex items-center gap-3">
+            <span class="w-12 h-12 rounded-lg bg-card border-2 border-ink grid place-items-center" data-icon="book"></span>
+            <div><div class="font-semibold">CLRS, 3rd Ed.</div><div class="font-mono text-xs">Meet at library gate</div></div>
+          </div>
+          <div class="mt-3 font-mono text-xs bg-card border-2 border-ink rounded px-2 py-1 inline-block">✓ Meetup confirmed</div>
+        </div>
+        <div class="absolute right-[6%] bottom-[12%] verified-stamp text-base px-3 py-1.5 bg-card rotate-[-12deg]">✓ ID verified sellers</div>
+      </div>
+    </section>
+
+    <!-- ticker -->
+    <div class="border-y-2 border-ink bg-ink text-paper overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap gap-x-10 gap-y-1 font-mono text-sm justify-center" id="stats-strip">
+        <span>Loading campus stats…</span>
+      </div>
+    </div>
+
+    <!-- categories -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-16">
+      <div class="flex items-end justify-between gap-4 mb-6">
+        <div><div class="section-label">Shop by shelf</div><h2 class="text-4xl font-black mt-1">What are you looking for?</h2></div>
+      </div>
+      <div class="grid md:grid-cols-3 gap-6" id="category-tiles"></div>
+    </section>
+
+    <!-- recommendations -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-16">
+      <div class="flex items-end justify-between gap-4 mb-6">
+        <div><div class="section-label" id="rec-reason">Popular on campus</div><h2 class="text-4xl font-black mt-1">Fresh on the board</h2></div>
+        <a href="/catalog.html" class="btn hidden sm:inline-flex">See everything <span data-icon="arrow"></span></a>
+      </div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6" id="rec-grid">
+        <div class="skeleton h-80"></div><div class="skeleton h-80"></div><div class="skeleton h-80 hidden sm:block"></div><div class="skeleton h-80 hidden lg:block"></div>
+      </div>
+    </section>
+
+    <!-- how it works -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div class="panel p-8 lg:p-12 grid lg:grid-cols-[1fr_2fr] gap-10">
+        <div>
+          <div class="section-label">How it works</div>
+          <h2 class="text-4xl font-black mt-2 leading-tight">Three steps, no Facebook group chaos.</h2>
+          <p class="mt-4 text-muted">Every listing is filed under a course code and checked by an admin before it goes live.</p>
+        </div>
+        <ol class="grid sm:grid-cols-3 gap-6">
+          <li class="relative"><span class="inline-grid place-items-center w-12 h-12 rounded-full bg-highlight border-2 border-ink shadow-hard-sm font-display font-black text-xl">1</span>
+            <h3 class="font-sans font-bold text-lg mt-4">Search by course</h3><p class="text-sm text-muted mt-1">Filter by course code, department, type, budget and seller rating.</p></li>
+          <li><span class="inline-grid place-items-center w-12 h-12 rounded-full bg-sky border-2 border-ink shadow-hard-sm font-display font-black text-xl">2</span>
+            <h3 class="font-sans font-bold text-lg mt-4">Check out once</h3><p class="text-sm text-muted mt-1">PDF notes unlock instantly. Books and kits get a campus meetup you confirm.</p></li>
+          <li><span class="inline-grid place-items-center w-12 h-12 rounded-full bg-mint border-2 border-ink shadow-hard-sm font-display font-black text-xl">3</span>
+            <h3 class="font-sans font-bold text-lg mt-4">Rate and repeat</h3><p class="text-sm text-muted mt-1">Verified-purchase reviews keep sellers and tutors honest.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- tutoring -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div class="flex items-end justify-between gap-4 mb-6">
+        <div><div class="section-label">Peer tutoring</div><h2 class="text-4xl font-black mt-1">Book a senior for an hour</h2></div>
+        <a href="/tutors.html" class="btn">Open the calendar <span data-icon="calendar"></span></a>
+      </div>
+      <div class="grid md:grid-cols-2 gap-6" id="slot-list"></div>
+    </section>
+
+    <!-- sell CTA -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div class="panel bg-chalk text-white p-8 lg:p-12 flex flex-col lg:flex-row lg:items-center gap-8 justify-between overflow-hidden relative">
+        <div class="relative z-10">
+          <h2 class="text-4xl lg:text-5xl font-black">Your old notes are worth something.</h2>
+          <p class="mt-3 text-white/80 max-w-xl">Upload a PDF once and sell it all semester. Juniors get a watermarked preview, you get paid every time it unlocks.</p>
+        </div>
+        <a href="/dashboard.html#listings" class="btn btn-yellow btn-lg relative z-10">Start selling <span data-icon="arrow"></span></a>
+        <div class="absolute -right-10 -bottom-16 font-display font-black text-[220px] leading-none text-white/10 select-none" aria-hidden="true">৳</div>
+      </div>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module" src="/js/pages/home.js"></script>
+</body>
+</html>
