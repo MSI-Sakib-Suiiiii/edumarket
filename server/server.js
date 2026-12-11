@@ -1,0 +1,89 @@
+require('dotenv').config({ quiet: true });
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const helmet = require('helmet');
+const multer = require('multer');
+const db = require('./config/db');
+const initSocket = require('./socket');
+
+const app = express();
+const ROOT = path.join(__dirname, '..');
+const nm = (p) => path.join(ROOT, 'node_modules', p);
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      'default-src': ["'self'"],
+      'script-src': ["'self'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'img-src': ["'self'", 'data:', 'blob:'],
+      'font-src': ["'self'", 'data:'],
+      'connect-src': ["'self'", 'ws:', 'wss:'],
+      'frame-src': ["'self'", 'blob:'],
+      'object-src': ["'none'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+}));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false }));
+
+// ---------- static files ----------
+app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
+app.use('/media/images', express.static(path.join(ROOT, 'storage', 'images'))); // listing photos are public
+app.use('/vendor/chart.js', express.static(nm('chart.js/dist')));
+app.use('/vendor/fonts/fraunces', express.static(nm('@fontsource-variable/fraunces')));
+app.use('/vendor/fonts/instrument-sans', express.static(nm('@fontsource/instrument-sans')));
+app.use('/vendor/fonts/plex-mono', express.static(nm('@fontsource/ibm-plex-mono')));
+
+// ---------- API ----------
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/listings', require('./routes/listings'));
+app.use('/api/orders', require('./routes/orders'));
+app.use('/api/tutoring', require('./routes/tutoring'));
+app.use('/api/wishlist', require('./routes/wishlist'));
+app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/chat', require('./routes/chat'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api', require('./routes/public'));
+
+app.get('/api/health', async (req, res) => {
+  await db.query('SELECT 1');
+  res.json({ ok: true });
+});
+app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found.' }));
+app.use((req, res) => res.status(404).sendFile(path.join(ROOT, 'public', '404.html')));
+
+// ---------- errors ----------
+// Express 5 forwards errors thrown in async handlers here automatically.
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 15 MB).' : err.message });
+  }
+  if (err.status) return res.status(err.status).json({ error: err.message });
+  if (err.message && /must be a PDF|must be JPG/.test(err.message)) return res.status(400).json({ error: err.message });
+  if (err.code === 'ECONNREFUSED' || err.code === 'ER_BAD_DB_ERROR' || err.code === 'ER_ACCESS_DENIED_ERROR') {
+    console.error('Database error:', err.code);
+    return res.status(503).json({ error: 'Database is not reachable. Start MySQL in XAMPP and run npm run db:setup.' });
+  }
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong on the server.' });
+});
+
+const server = http.createServer(app);
+initSocket(server);
+
+const PORT = Number(process.env.PORT || 3000);
+server.listen(PORT, async () => {
+  console.log(`EduMarket running at http://localhost:${PORT}`);
+  try {
+    await db.query('SELECT 1');
+    console.log('Connected to MySQL database:', process.env.DB_NAME || 'edumarket');
+  } catch (err) {
+    console.warn(`Could not connect to MySQL (${err.code}). Start MySQL in XAMPP, then run: npm run db:setup`);
+  }
+});
+
+module.exports = server;
