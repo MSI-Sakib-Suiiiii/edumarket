@@ -1,0 +1,119 @@
+/* EduMarket design system: "the campus stall".
+   Paper, ink outlines and hard offset shadows, like index cards pinned to a notice board. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { @apply bg-paper text-ink antialiased; }
+  body {
+    @apply font-sans min-h-screen flex flex-col;
+    background-image: radial-gradient(rgba(22, 22, 22, 0.13) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+  h1, h2, h3 { @apply font-display; font-variation-settings: 'SOFT' 100, 'WONK' 1; letter-spacing: -0.01em; }
+  ::selection { @apply bg-highlight text-ink; }
+  :focus-visible { outline: 3px solid #1F5F4A; outline-offset: 2px; }
+  input, select, textarea { font: inherit; }
+}
+
+@layer components {
+  /* ---------- surfaces ---------- */
+  .panel { @apply bg-card border-2 border-ink rounded-card shadow-hard; }
+  .panel-flat { @apply bg-card border-2 border-ink rounded-card; }
+  .section-label { @apply font-mono text-xs font-semibold uppercase tracking-[0.14em] text-muted; }
+  .marker { background: linear-gradient(transparent 58%, #FFD449 58%, #FFD449 90%, transparent 90%); padding: 0 0.12em; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] border-2 border-ink bg-card
+           font-semibold text-sm shadow-hard-sm transition-[transform,box-shadow] duration-100 select-none whitespace-nowrap;
+  }
+  .btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 #161616; }
+  .btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 0 #161616; }
+  .btn:disabled { @apply opacity-50 cursor-not-allowed; transform: none; box-shadow: 2px 2px 0 0 #161616; }
+  .btn-primary { @apply bg-chalk text-white; }
+  .btn-yellow { @apply bg-highlight; }
+  .btn-coral { @apply bg-coral text-white; }
+  .btn-ghost { @apply border-transparent bg-transparent shadow-none; }
+  .btn-ghost:hover { @apply bg-ink/5; box-shadow: none; transform: none; }
+  .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
+  .btn-lg { @apply px-6 py-3.5 text-base; }
+  .icon-btn { @apply relative inline-flex items-center justify-center w-10 h-10 rounded-[10px] border-2 border-ink bg-card shadow-hard-sm transition-transform; }
+  .icon-btn:hover { transform: translate(-1px, -1px); }
+
+  /* ---------- forms ---------- */
+  .label { @apply block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] mb-1.5; }
+  .input {
+    @apply w-full px-3.5 py-2.5 bg-white border-2 border-ink rounded-[10px] text-sm placeholder:text-muted/70
+           focus:outline-none focus:shadow-hard-sm transition-shadow;
+  }
+  .input:focus { box-shadow: 3px 3px 0 0 #1F5F4A; }
+  .help { @apply text-xs text-muted mt-1; }
+
+  /* ---------- chips, stamps, tags ---------- */
+  .chip { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md border-2 border-ink font-mono text-[11px] font-semibold uppercase tracking-wide bg-card; }
+  .code-stamp {
+    @apply inline-flex items-center px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide rounded-[6px] bg-card;
+    border: 1.5px dashed #161616;
+  }
+  .verified-stamp {
+    @apply inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-chalk rounded;
+    border: 1.5px solid #1F5F4A; transform: rotate(-3deg);
+  }
+  .status { @apply inline-flex items-center px-2 py-0.5 rounded-full border-2 border-ink font-mono text-[10px] font-bold uppercase tracking-wider; }
+
+  /* price tag with a punched hole */
+  .price-tag {
+    @apply relative inline-flex items-center pl-6 pr-3 py-1 bg-highlight border-2 border-ink font-mono font-semibold text-sm shadow-hard-sm;
+    border-radius: 4px 8px 8px 4px;
+    clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+  }
+  .price-tag::before {
+    content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px;
+    border-radius: 999px; background: #FFFDF7; border: 2px solid #161616;
+  }
+
+  /* ---------- listing index card ---------- */
+  .index-card { @apply panel overflow-hidden flex flex-col transition-[transform,box-shadow] duration-150; }
+  .index-card:hover { transform: translate(-2px, -2px) rotate(-0.3deg); box-shadow: 7px 7px 0 0 #161616; }
+  .cover { @apply relative overflow-hidden border-b-2 border-ink aspect-[4/3]; }
+  .cover-lines { background-image: repeating-linear-gradient(transparent 0 21px, rgba(22,22,22,0.16) 21px 22px); }
+  .cover-grid { background-image: linear-gradient(rgba(22,22,22,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(22,22,22,.14) 1px, transparent 1px); background-size: 18px 18px; }
+  .cover-dots { background-image: radial-gradient(rgba(22,22,22,.25) 1.5px, transparent 1.7px); background-size: 14px 14px; }
+
+  /* ---------- ticket stub (tutoring) ---------- */
+  .ticket { @apply panel relative flex; }
+  .ticket-stub { @apply relative flex flex-col items-center justify-center px-4 border-r-2 border-dashed border-ink min-w-[92px]; }
+  .ticket-stub::before, .ticket-stub::after {
+    content: ''; position: absolute; right: -11px; width: 20px; height: 20px; border-radius: 999px;
+    background: #F3EDE0; border: 2px solid #161616;
+  }
+  .ticket-stub::before { top: -12px; } .ticket-stub::after { bottom: -12px; }
+
+  /* ---------- tabs ---------- */
+  .tab { @apply px-3.5 py-2 rounded-[10px] border-2 border-transparent font-semibold text-sm text-muted hover:text-ink whitespace-nowrap; }
+  .tab.active { @apply border-ink bg-card text-ink shadow-hard-sm; }
+
+  /* ---------- tables ---------- */
+  .table { @apply w-full text-sm; }
+  .table th { @apply text-left font-mono text-[11px] uppercase tracking-wider text-muted font-semibold px-3 py-2 border-b-2 border-ink; }
+  .table td { @apply px-3 py-3 border-b border-ink/15 align-top; }
+  .table tr:last-child td { @apply border-b-0; }
+
+  /* ---------- misc ---------- */
+  .stars { @apply inline-flex text-[15px] leading-none tracking-tight; color: #161616; }
+  .empty { @apply panel-flat border-dashed p-8 text-center text-muted; }
+  .skeleton { @apply bg-ink/10 rounded animate-pulse; }
+  .nav-link { @apply px-3 py-2 rounded-lg text-sm font-semibold hover:bg-ink/5; }
+  .nav-link.active { @apply bg-highlight border-2 border-ink shadow-hard-sm; }
+  .dropdown { @apply absolute right-0 mt-2 panel z-50; }
+  .toast { @apply panel px-4 py-3 text-sm font-semibold flex items-center gap-2; animation: toast-in .2s ease-out; }
+  @keyframes toast-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal-back { @apply fixed inset-0 bg-ink/50 z-[60] flex items-center justify-center p-4; }
+  .modal { @apply panel w-full max-w-lg max-h-[90vh] overflow-y-auto p-6; box-shadow: 8px 8px 0 0 #161616; }
+  .bubble { @apply max-w-[78%] px-3.5 py-2 rounded-2xl border-2 border-ink text-sm leading-snug; }
+  .bubble-me { @apply bg-highlight rounded-br-md self-end; }
+  .bubble-them { @apply bg-card rounded-bl-md self-start; }
+  .cal-cell { @apply min-h-[92px] border-r-2 border-b-2 border-ink/80 p-1.5 text-xs; }
+}
