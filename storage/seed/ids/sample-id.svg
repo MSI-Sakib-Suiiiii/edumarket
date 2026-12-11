@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+  <rect x="4" y="4" width="620" height="380" rx="18" fill="#F7F2E6" stroke="#161616" stroke-width="4"/>
+  <rect x="4" y="4" width="620" height="70" rx="18" fill="#1F5F4A" stroke="#161616" stroke-width="4"/>
+  <text x="32" y="50" font-family="monospace" font-size="24" font-weight="bold" fill="#fff">SAMPLE UNIVERSITY . STUDENT ID</text>
+  <rect x="32" y="104" width="150" height="180" rx="10" fill="#E8DFC9" stroke="#161616" stroke-width="3"/>
+  <circle cx="107" cy="170" r="34" fill="#C9BB9A"/>
+  <rect x="62" y="214" width="90" height="56" rx="28" fill="#C9BB9A"/>
+  <text x="212" y="140" font-family="monospace" font-size="18" fill="#555">NAME</text>
+  <text x="212" y="170" font-family="sans-serif" font-size="26" font-weight="bold" fill="#161616">Demo Student</text>
+  <text x="212" y="214" font-family="monospace" font-size="18" fill="#555">ID NO.</text>
+  <text x="212" y="244" font-family="monospace" font-size="24" fill="#161616">20XX000000000</text>
+  <text x="212" y="288" font-family="monospace" font-size="18" fill="#555">DEPT  CSE</text>
+  <text x="32" y="350" font-family="monospace" font-size="16" fill="#E4572E">DEMO IMAGE . NOT A REAL ID</text>
+</svg>
