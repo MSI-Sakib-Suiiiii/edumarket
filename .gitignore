@@ -1,0 +1,15 @@
+node_modules/
+.env
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# user uploads (the demo files in storage/seed are kept)
+storage/images/*
+storage/notes/*
+storage/ids/*
+!storage/images/.gitkeep
+!storage/notes/.gitkeep
+!storage/ids/.gitkeep
