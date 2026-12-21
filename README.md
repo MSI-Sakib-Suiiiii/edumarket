@@ -2,6 +2,10 @@
 
 **A peer-to-peer campus marketplace for course notes, used textbooks, lab hardware and peer tutoring.**
 
+**Live site: [edumarket-l3ck.onrender.com](https://edumarket-l3ck.onrender.com)** (free hosting, so the first visit can take up to a minute while it wakes up). Try it with any demo student account below.
+
+![EduMarket home page](docs/screenshots/home.png)
+
 EduMarket is our Web & Internet Programming Lab project at Southeast University. Students list what they no longer need, find it by course code, unlock digital notes the moment they check out, meet on campus for physical items, and book a tutoring session with a senior student. An admin approves listings, checking student IDs and settling disputes.
 
 > Payments are simulated. No real money moves, and no card or wallet details are stored.
@@ -70,7 +74,7 @@ There are only two kinds of account: **admin** and **student**. Every student st
 
 ## Screenshots
 
-Add your own screenshots to `docs/screenshots/` after running the project, then they show up here.
+Taken from the live site with the demo data.
 
 | Home | Catalog | Listing |
 | --- | --- | --- |
@@ -143,11 +147,13 @@ npm run watch:css     # rebuild on every save
 
 ## Demo accounts
 
-All student accounts use the password **`Student@123`**. The login page also has one-click demo buttons.
+All student accounts use the password **`Student@123`**, on the live site and locally. The login page has one-click buttons for them.
+
+The admin password `Admin@123` only works on a local copy set up with `npm run db:setup`. The live site's admin password is private.
 
 | Email | Password | Good for testing |
 | --- | --- | --- |
-| `admin@edumarket.test` | `Admin@123` | Admin desk: listing queue, ID checks, disputes, users |
+| `admin@edumarket.test` | `Admin@123` (local copy only) | Admin desk: listing queue, ID checks, disputes, users |
 | `rafi@edumarket.test` | `Student@123` | Seller with sales history, charts, meetups to set |
 | `nusrat@edumarket.test` | `Student@123` | Buyer only (not a seller yet), with orders, wishlist, a tutoring session to rate, chats |
 | `tanvir@edumarket.test` | `Student@123` | Peer tutor with slots and booking requests, also sells |

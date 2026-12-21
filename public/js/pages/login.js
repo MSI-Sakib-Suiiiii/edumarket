@@ -4,10 +4,10 @@ renderLayout('login');
 if (getUser()) location.href = getUser().role === 'admin' ? '/admin.html' : '/dashboard.html';
 
 const demos = [
-  ['admin@edumarket.test', 'Admin@123', 'Admin', 'Approves listings, verifies IDs, resolves disputes', ''],
   ['rafi@edumarket.test', 'Student@123', 'Rafi (seller)', 'Sells notes and lab kits, has sales charts', ''],
   ['nusrat@edumarket.test', 'Student@123', 'Nusrat (buyer)', 'Has orders, a pending meetup and a session to rate', ''],
   ['tanvir@edumarket.test', 'Student@123', 'Tanvir (tutor)', 'Publishes slots and has a booking request', ''],
+  ['mim@edumarket.test', 'Student@123', 'Mim (new student)', 'ID still waiting for the admin, can only browse', ''],
 ];
 const box = document.getElementById('demo-accounts');
 box.innerHTML = demos.map(([email, pw, name, desc, cls]) => `
