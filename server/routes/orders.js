@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const crypto = require('crypto');
 const db = require('../config/db');
-const { requireAuth, requireStudent } = require('../middleware/auth');
+const { requireAuth, requireStudent, requireVerified } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
 const { streamInvoice } = require('../utils/pdf');
 const { str, num, oneOf, id, fail, dateTime } = require('../utils/http');
@@ -10,7 +10,7 @@ const PAY_METHODS = ['bkash', 'nagad', 'card', 'cash'];
 
 // POST /api/orders  - mock checkout for the whole cart
 // body: { items: [{ listing_id, qty }], payment_method, payer_phone }
-router.post('/', requireAuth, requireStudent, async (req, res) => {
+router.post('/', requireAuth, requireVerified, requireStudent, async (req, res) => {
   const items = Array.isArray(req.body.items) ? req.body.items : [];
   if (!items.length) fail(400, 'Your cart is empty.');
   if (items.length > 20) fail(400, 'Too many items in one order.');
@@ -173,7 +173,7 @@ async function refreshOrderStatus(orderId) {
 }
 
 // PUT /api/orders/items/:id/meetup  - seller proposes where and when to meet
-router.put('/items/:id/meetup', requireAuth, async (req, res) => {
+router.put('/items/:id/meetup', requireAuth, requireVerified, async (req, res) => {
   const item = await loadItem(id(req.params.id));
   if (item.seller_id !== req.user.id) fail(403, 'Only the seller can set the meetup.');
   if (item.status !== 'awaiting_meetup') fail(400, 'This item is not waiting for a meetup.');
@@ -185,7 +185,7 @@ router.put('/items/:id/meetup', requireAuth, async (req, res) => {
 });
 
 // PUT /api/orders/items/:id/confirm  - buyer confirms they received the item
-router.put('/items/:id/confirm', requireAuth, async (req, res) => {
+router.put('/items/:id/confirm', requireAuth, requireVerified, async (req, res) => {
   const item = await loadItem(id(req.params.id));
   if (item.buyer_id !== req.user.id) fail(403, 'Only the buyer can confirm the meetup.');
   if (item.status !== 'awaiting_meetup') fail(400, 'This item is not waiting for a meetup.');
@@ -197,7 +197,7 @@ router.put('/items/:id/confirm', requireAuth, async (req, res) => {
 });
 
 // PUT /api/orders/items/:id/cancel  - seller or buyer cancels a meetup item before it happens (mock refund)
-router.put('/items/:id/cancel', requireAuth, async (req, res) => {
+router.put('/items/:id/cancel', requireAuth, requireVerified, async (req, res) => {
   const item = await loadItem(id(req.params.id));
   if (item.buyer_id !== req.user.id && item.seller_id !== req.user.id) fail(403, 'Not your order.');
   if (item.status !== 'awaiting_meetup') fail(400, 'Only items waiting for a meetup can be cancelled.');
@@ -210,7 +210,7 @@ router.put('/items/:id/cancel', requireAuth, async (req, res) => {
 });
 
 // POST /api/orders/items/:id/review  - 1-5 stars after a verified purchase
-router.post('/items/:id/review', requireAuth, async (req, res) => {
+router.post('/items/:id/review', requireAuth, requireVerified, async (req, res) => {
   const item = await loadItem(id(req.params.id));
   if (item.buyer_id !== req.user.id) fail(403, 'You can only review what you bought.');
   if (!['unlocked', 'meetup_confirmed'].includes(item.status)) fail(400, 'You can review once the item is delivered.');

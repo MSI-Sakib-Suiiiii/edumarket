@@ -13,6 +13,11 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = document.getElementById('form-error');
   err.classList.add('hidden');
+  if (!form.id_card.files.length) {
+    err.textContent = 'Please choose a photo of your student ID card.';
+    err.classList.remove('hidden');
+    return;
+  }
   try {
     const { token, user } = await api('/auth/register', { method: 'POST', form: new FormData(form) });
     setSession(token, user);

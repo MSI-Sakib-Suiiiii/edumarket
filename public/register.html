@@ -13,27 +13,26 @@
   <header id="site-header"></header>
   <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-12">
     <section class="panel p-8">
-      <div class="section-label">Join the campus stall</div>
-      <h1 class="text-4xl font-black mt-1">Create your student account</h1>
-      <p class="text-muted mt-2">One account lets you buy, sell and tutor. Upload your student ID to get the verified badge.</p>
+      <h1 class="text-2xl font-bold">Create an account</h1>
+      <p class="text-muted mt-2">Use one account to buy, sell and tutor. An admin checks your student ID card first. You can browse while you wait.</p>
       <form id="register-form" class="mt-8 grid sm:grid-cols-2 gap-5" enctype="multipart/form-data">
         <div class="sm:col-span-2"><label class="label" for="name">Full name</label><input id="name" name="name" class="input" required minlength="2" autocomplete="name"></div>
         <div><label class="label" for="email">Email</label><input id="email" name="email" type="email" class="input" required autocomplete="email"></div>
-        <div><label class="label" for="student_id">Student ID</label><input id="student_id" name="student_id" class="input font-mono" required minlength="5" placeholder="2024000000000"></div>
+        <div><label class="label" for="student_id">Student ID</label><input id="student_id" name="student_id" class="input" required minlength="5" placeholder="2024000000000"></div>
         <div><label class="label" for="department">Department</label><select id="department" name="department" class="input" required></select></div>
         <div><label class="label" for="password">Password</label><input id="password" name="password" type="password" class="input" required minlength="6" autocomplete="new-password"><p class="help">At least 6 characters with a letter and a number.</p></div>
         <div class="sm:col-span-2">
-          <label class="label" for="id_card">Student ID card photo (optional)</label>
-          <label class="flex items-center gap-4 border-2 border-dashed border-ink rounded-xl p-4 cursor-pointer hover:bg-highlight/20">
+          <label class="label" for="id_card">Student ID card photo</label>
+          <label class="flex items-center gap-4 border border-dashed border-gray-200 rounded-xl p-4 cursor-pointer hover:bg-gray-50">
             <span class="icon-btn shrink-0" data-icon="user"></span>
-            <span class="text-sm"><span class="font-semibold" id="id-name">Choose a JPG, PNG or WEBP</span><span class="block text-muted text-xs">An admin checks it and gives you the verified badge. Only admins can see it.</span></span>
+            <span class="text-sm"><span class="font-semibold" id="id-name">Choose a JPG, PNG or WEBP</span><span class="block text-muted text-xs">Required. Only admins can see it.</span></span>
             <input id="id_card" name="id_card" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
           </label>
         </div>
-        <p id="form-error" class="sm:col-span-2 hidden text-sm font-semibold text-coral" role="alert"></p>
+        <p id="form-error" class="sm:col-span-2 hidden text-sm font-semibold text-red-600" role="alert"></p>
         <button class="btn btn-primary btn-lg sm:col-span-2">Create account</button>
       </form>
-      <p class="mt-6 text-sm text-center">Already have an account? <a href="/login.html" class="font-semibold underline">Log in</a></p>
+      <p class="mt-6 text-sm text-center">Already have an account? <a href="/login.html" class="font-medium text-brand hover:underline">Log in</a></p>
     </section>
   </main>
   <footer id="site-footer"></footer>

@@ -1,12 +1,12 @@
 const router = require('express').Router();
 const db = require('../config/db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireVerified } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
 const { str, oneOf, id, fail } = require('../utils/http');
 
 const REASONS = ['scam', 'wrong_item', 'not_delivered', 'poor_quality', 'copyright', 'abusive', 'other'];
 
-router.use(requireAuth);
+router.use(requireAuth, requireVerified);
 
 // POST /api/reports  { target_type, target_id, reason, details }
 router.post('/', async (req, res) => {

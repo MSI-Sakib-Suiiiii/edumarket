@@ -1,9 +1,9 @@
 const router = require('express').Router();
 const db = require('../config/db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireVerified } = require('../middleware/auth');
 const { id, fail } = require('../utils/http');
 
-router.use(requireAuth);
+router.use(requireAuth, requireVerified);
 
 router.get('/', async (req, res) => {
   const [rows] = await db.query(

@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const db = require('../config/db');
-const { requireAuth, optionalAuth, requireStudent } = require('../middleware/auth');
+const { requireAuth, optionalAuth, requireStudent, requireVerified, requireSeller } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
 const { str, num, oneOf, id, fail, dateTime } = require('../utils/http');
 
@@ -53,7 +53,7 @@ router.get('/bookings', requireAuth, async (req, res) => {
 });
 
 // POST /api/tutoring/slots  - publish an hourly slot
-router.post('/slots', requireAuth, requireStudent, async (req, res) => {
+router.post('/slots', requireAuth, requireVerified, requireStudent, requireSeller, async (req, res) => {
   const course = str(req.body.course_code, { name: 'Course' });
   const start = dateTime(req.body.start_time, 'Start time');
   const end = dateTime(req.body.end_time, 'End time');
@@ -76,7 +76,7 @@ router.post('/slots', requireAuth, requireStudent, async (req, res) => {
 });
 
 // DELETE /api/tutoring/slots/:id  - cancel my slot
-router.delete('/slots/:id', requireAuth, async (req, res) => {
+router.delete('/slots/:id', requireAuth, requireVerified, async (req, res) => {
   const slotId = id(req.params.id);
   const [[s]] = await db.query('SELECT * FROM tutoring_slots WHERE id = ?', [slotId]);
   if (!s || s.tutor_id !== req.user.id) fail(404, 'Slot not found.');
@@ -90,7 +90,7 @@ router.delete('/slots/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/tutoring/slots/:id/book  - request a slot
-router.post('/slots/:id/book', requireAuth, requireStudent, async (req, res) => {
+router.post('/slots/:id/book', requireAuth, requireVerified, requireStudent, async (req, res) => {
   const slotId = id(req.params.id);
   const note = str(req.body.note, { name: 'Note', max: 300, required: false });
   const conn = await db.getConnection();
@@ -124,7 +124,7 @@ async function loadBooking(bookingId) {
 }
 
 // PUT /api/tutoring/bookings/:id  - tutor: confirm / decline / complete; student: cancel
-router.put('/bookings/:id', requireAuth, async (req, res) => {
+router.put('/bookings/:id', requireAuth, requireVerified, async (req, res) => {
   const b = await loadBooking(id(req.params.id));
   const action = oneOf(req.body.action, ['confirm', 'decline', 'complete', 'cancel'], 'Action');
   const when = b.start_time.slice(0, 16);
@@ -156,7 +156,7 @@ router.put('/bookings/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/tutoring/bookings/:id/rate  - student rates the tutor after the session
-router.post('/bookings/:id/rate', requireAuth, async (req, res) => {
+router.post('/bookings/:id/rate', requireAuth, requireVerified, async (req, res) => {
   const b = await loadBooking(id(req.params.id));
   if (b.student_id !== req.user.id) fail(403, 'Only the student who booked can rate.');
   if (b.status !== 'completed') fail(400, 'You can rate after the session is completed.');

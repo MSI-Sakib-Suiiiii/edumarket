@@ -18,6 +18,10 @@ router.get('/stats', async (req, res) => {
        (SELECT COUNT(*) FROM users WHERE role = 'student' AND status = 'active') AS students,
        (SELECT COUNT(*) FROM order_items WHERE fulfillment = 'digital') AS downloads,
        (SELECT COUNT(DISTINCT tutor_id) FROM tutoring_slots WHERE status <> 'cancelled') AS tutors`);
+  const [cats] = await db.query(
+    `SELECT l.category, COUNT(*) AS n FROM listings l JOIN users u ON u.id = l.seller_id
+     WHERE l.status = 'approved' AND u.status = 'active' GROUP BY l.category`);
+  s.by_category = Object.fromEntries(cats.map((c) => [c.category, c.n]));
   res.json(s);
 });
 
@@ -50,7 +54,7 @@ router.get('/recommendations', optionalAuth, async (req, res) => {
     WHERE l.status = 'approved' AND u.status = 'active'`;
   if (!req.user || req.user.role !== 'student') {
     const [rows] = await db.query(`${select} ORDER BY l.views DESC LIMIT 8`);
-    return res.json({ reason: 'Popular on campus right now', items: rows });
+    return res.json({ reason: 'Popular listings right now', items: rows });
   }
   const uid = req.user.id;
   const [rows] = await db.query(
@@ -61,7 +65,7 @@ router.get('/recommendations', optionalAuth, async (req, res) => {
         OR l.course_code IN (SELECT s.course_code FROM tutoring_bookings b JOIN tutoring_slots s ON s.id = b.slot_id WHERE b.student_id = ?)) DESC,
        (c.department = ?) DESC, l.views DESC
      LIMIT 8`, [uid, uid, uid, uid, req.user.department]);
-  res.json({ reason: `Picked for you, based on your ${req.user.department} courses`, items: rows });
+  res.json({ reason: `Based on your ${req.user.department} courses`, items: rows });
 });
 
 module.exports = router;

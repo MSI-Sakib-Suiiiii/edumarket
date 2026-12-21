@@ -48,6 +48,17 @@ export function setSession(token, user) {
   localStorage.setItem('em_token', token);
   localStorage.setItem('em_user', JSON.stringify(user));
 }
+// Students can only buy, sell, tutor and chat after an admin verifies their ID card.
+export const needsVerification = (u = getUser()) => !!u && u.role === 'student' && u.id_status !== 'verified';
+export const VERIFY_MESSAGE = {
+  pending: 'Your student ID is waiting for admin approval. You can buy and sell once it is verified.',
+  rejected: 'Your student ID was not approved. Upload a clear photo again from your dashboard.',
+  unverified: 'Upload your student ID card from your dashboard. You can buy and sell once an admin verifies it.',
+};
+export const verifyMessage = (u = getUser()) => VERIFY_MESSAGE[u?.id_status] || VERIFY_MESSAGE.unverified;
+// Every student is a buyer. Selling and tutoring need a seller agreement approved by the admin.
+export const isSeller = (u = getUser()) => u?.seller_status === 'approved';
+
 export function clearSession() {
   localStorage.removeItem('em_token');
   localStorage.removeItem('em_user');
@@ -81,6 +92,7 @@ export const cart = {
   },
   add(listing, qty = 1) {
     const user = getUser();
+    if (needsVerification(user)) throw new Error(verifyMessage(user));
     if (user && user.id === listing.seller_id) throw new Error('This is your own listing.');
     const items = cart.items();
     const found = items.find((i) => i.id === listing.id);
@@ -128,9 +140,9 @@ export const toInputDateTime = (d) => {
 };
 
 export const CATEGORY = {
-  notes: { label: 'Digital Notes', short: 'Notes', bg: 'bg-highlight', hex: '#FFD449', pattern: 'cover-lines', icon: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 15.5h7 M9 19h4' },
-  textbook: { label: 'Textbooks', short: 'Textbook', bg: 'bg-sky', hex: '#A9CFE8', pattern: 'cover-grid', icon: 'M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5C4.7 20 4 19.3 4 18.5z M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z' },
-  hardware: { label: 'Lab Hardware', short: 'Hardware', bg: 'bg-peach', hex: '#F4A582', pattern: 'cover-dots', icon: 'M7 7h10v10H7z M9.5 3v4 M14.5 3v4 M9.5 17v4 M14.5 17v4 M3 9.5h4 M3 14.5h4 M17 9.5h4 M17 14.5h4' },
+  notes: { label: 'Digital Notes', short: 'Notes', bg: 'bg-amber-50 text-amber-600', hex: '#F59E0B', pattern: '', icon: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 15.5h7 M9 19h4' },
+  textbook: { label: 'Textbooks', short: 'Textbook', bg: 'bg-blue-50 text-blue-600', hex: '#3B82F6', pattern: '', icon: 'M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5C4.7 20 4 19.3 4 18.5z M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z' },
+  hardware: { label: 'Lab Hardware', short: 'Hardware', bg: 'bg-green-50 text-green-600', hex: '#10B981', pattern: '', icon: 'M7 7h10v10H7z M9.5 3v4 M14.5 3v4 M9.5 17v4 M14.5 17v4 M3 9.5h4 M3 14.5h4 M17 9.5h4 M17 14.5h4' },
 };
 export const CONDITION = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair' };
 
@@ -175,26 +187,26 @@ export function slotTicket(s, { action = '' } = {}) {
   const mins = Math.round((toDate(s.end_time) - d) / 60000);
   return `
     <article class="ticket ${s.status === 'open' ? '' : 'opacity-80'}">
-      <div class="ticket-stub py-4 ${s.mode === 'online' ? 'bg-sky' : 'bg-mint'} rounded-l-[12px]">
-        <span class="font-mono text-[10px] uppercase tracking-widest">${d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-        <span class="font-display font-black text-3xl leading-none">${d.getDate()}</span>
-        <span class="font-mono text-[10px] uppercase">${d.toLocaleDateString('en-US', { month: 'short' })}</span>
+      <div class="ticket-stub py-4">
+        <span class="text-[10px]">${d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+        <span class="font-semibold text-2xl leading-tight">${d.getDate()}</span>
+        <span class="text-[10px]">${d.toLocaleDateString('en-US', { month: 'short' })}</span>
       </div>
       <div class="p-4 flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="code-stamp">${h(s.course_code)}</span>
-          <span class="chip ${s.mode === 'online' ? 'bg-sky' : 'bg-mint'}">${s.mode === 'online' ? 'Online' : 'In person'}</span>
+          <span class="chip">${s.mode === 'online' ? 'Online' : 'In person'}</span>
           ${s.status !== 'open' ? statusChip(s.status) : ''}
         </div>
         <div class="font-semibold mt-2 truncate">${h(s.course_title || '')}</div>
         <div class="text-sm text-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
-          <a href="/user.html?id=${s.tutor_id}" class="font-semibold text-ink hover:underline">${h(s.tutor_name || '')}</a>
+          <a href="/user.html?id=${s.tutor_id}" class="font-semibold text-gray-900 hover:underline">${h(s.tutor_name || '')}</a>
           ${s.tutor_id_status === 'verified' ? '<span class="verified-stamp">✓ ID</span>' : ''}
-          ${s.tutor_rating ? `<span class="font-mono text-xs">★ ${s.tutor_rating} (${s.tutor_reviews})</span>` : '<span class="font-mono text-xs">New tutor</span>'}
+          ${s.tutor_rating ? `<span class="text-xs">★ ${s.tutor_rating} (${s.tutor_reviews})</span>` : '<span class="text-xs">New tutor</span>'}
         </div>
         <div class="mt-3 flex items-end justify-between gap-3">
-          <div class="font-mono text-xs leading-relaxed">${fmtTime(s.start_time)} to ${fmtTime(s.end_time)} · ${mins} min<br>${h(s.location || '')}</div>
-          <div class="text-right shrink-0"><div class="font-mono font-semibold">${money(s.rate)}<span class="text-xs text-muted">/hr</span></div>${action}</div>
+          <div class="text-xs leading-relaxed">${fmtTime(s.start_time)} to ${fmtTime(s.end_time)} · ${mins} min<br>${h(s.location || '')}</div>
+          <div class="text-right shrink-0"><div class="font-semibold">${money(s.rate)}<span class="text-xs text-muted">/hr</span></div>${action}</div>
         </div>
       </div>
     </article>`;
@@ -206,14 +218,16 @@ export function stars(rating, cls = '') {
 }
 
 export const statusChip = (status) => {
+  const green = 'bg-green-50 text-green-700', amber = 'bg-amber-50 text-amber-700', red = 'bg-red-50 text-red-700',
+    blue = 'bg-blue-50 text-blue-700', gray = 'bg-gray-100 text-gray-600';
   const colors = {
-    approved: 'bg-mint', pending: 'bg-highlight', rejected: 'bg-coral text-white', flagged: 'bg-coral text-white', sold_out: 'bg-ink text-white',
-    unlocked: 'bg-mint', awaiting_meetup: 'bg-highlight', meetup_confirmed: 'bg-mint', cancelled: 'bg-ink/10',
-    placed: 'bg-highlight', completed: 'bg-mint', disputed: 'bg-coral text-white',
-    requested: 'bg-highlight', confirmed: 'bg-sky', declined: 'bg-ink/10', open: 'bg-highlight', booked: 'bg-sky',
-    resolved: 'bg-mint', dismissed: 'bg-ink/10', verified: 'bg-mint', unverified: 'bg-ink/10', active: 'bg-mint', suspended: 'bg-coral text-white',
+    approved: green, pending: amber, rejected: red, revoked: red, flagged: red, sold_out: gray,
+    unlocked: green, awaiting_meetup: amber, meetup_confirmed: green, cancelled: gray,
+    placed: amber, completed: green, disputed: red,
+    requested: amber, confirmed: blue, declined: gray, open: amber, booked: blue,
+    resolved: green, dismissed: gray, verified: green, unverified: gray, active: green, suspended: red,
   };
-  return `<span class="status ${colors[status] || 'bg-card'}">${h(String(status).replace(/_/g, ' '))}</span>`;
+  return `<span class="status ${colors[status] || gray}">${h(String(status).replace(/_/g, ' '))}</span>`;
 };
 
 // ------------------------------------------------------------ listing UI
@@ -224,15 +238,9 @@ export function cover(l, size = 'md') {
   }
   const big = size === 'lg';
   return `
-    <div class="cover ${cat.bg} ${cat.pattern}">
-      <div class="absolute inset-0 p-4 flex flex-col justify-between">
-        <span class="self-start font-mono text-[11px] font-semibold uppercase tracking-[0.14em] bg-card border-2 border-ink rounded px-1.5 py-0.5">${cat.short}</span>
-        <div>
-          <div class="font-display font-black ${big ? 'text-6xl' : 'text-4xl'} leading-none tracking-tight">${h(l.course_code)}</div>
-          ${l.page_count ? `<div class="font-mono text-xs mt-2">${l.page_count} pages · PDF</div>` : l.item_condition ? `<div class="font-mono text-xs mt-2">${CONDITION[l.item_condition] || ''}</div>` : ''}
-        </div>
-      </div>
-      <div class="absolute -right-5 -bottom-5 opacity-90 rotate-[-12deg]">${icon(cat.icon, big ? 'w-40 h-40' : 'w-28 h-28')}</div>
+    <div class="cover ${cat.bg} flex flex-col items-center justify-center gap-2">
+      ${icon(cat.icon, big ? 'w-16 h-16' : 'w-10 h-10')}
+      <div class="text-sm font-medium">${cat.label}</div>
     </div>`;
 }
 
@@ -245,24 +253,43 @@ export function listingCard(l) {
       <div class="p-4 flex flex-col gap-3 flex-1">
         <div class="flex items-start justify-between gap-2">
           <span class="code-stamp">${h(l.course_code)}</span>
-          ${own ? '<span class="chip bg-lilac">Yours</span>' : `
-          <button class="wish-btn -mt-1 -mr-1 p-1.5 rounded-lg hover:bg-ink/5 ${l.wishlisted ? 'text-coral' : ''}" data-wish="${l.id}" aria-label="Save to wishlist" title="Save to wishlist">
+          ${own ? '<span class="chip">Yours</span>' : `
+          <button class="wish-btn -mt-1 -mr-1 p-1.5 rounded-lg hover:bg-gray-100 ${l.wishlisted ? 'text-red-600' : ''}" data-wish="${l.id}" aria-label="Save to wishlist" title="Save to wishlist">
             ${icon(ICONS.heart, `w-5 h-5 ${l.wishlisted ? 'fill-current' : ''}`)}
           </button>`}
         </div>
-        <a href="/listing.html?id=${l.id}" class="font-semibold leading-snug hover:underline decoration-2 underline-offset-2 line-clamp-2">${h(l.title)}</a>
+        <a href="/listing.html?id=${l.id}" class="font-semibold leading-snug hover:text-brand line-clamp-2">${h(l.title)}</a>
         <div class="text-xs text-muted flex items-center gap-1.5 flex-wrap">
           <span>${h(l.seller_name)}</span>
           ${l.seller_id_status === 'verified' ? '<span class="verified-stamp">✓ ID</span>' : ''}
-          ${l.rating ? `<span class="ml-auto">${stars(l.rating, 'text-[13px]')} <span class="font-mono">(${l.review_count})</span></span>` : ''}
+          ${l.rating ? `<span class="ml-auto">${stars(l.rating, 'text-[13px]')} <span class="">(${l.review_count})</span></span>` : ''}
         </div>
         <div class="mt-auto flex items-center justify-between pt-1">
           <span class="price-tag">${money(l.price)}</span>
-          ${l.status === 'sold_out' || l.stock === 0 ? '<span class="status bg-ink text-white">Sold out</span>' : own ? '' : `
+          ${l.status === 'sold_out' || l.stock === 0 ? '<span class="status bg-gray-100 text-gray-600">Sold out</span>' : own ? '' : `
           <button class="btn btn-sm" data-add-cart="${l.id}">${icon(ICONS.plus, 'w-4 h-4')} Cart</button>`}
         </div>
       </div>
     </article>`;
+}
+
+// Page numbers: ‹ Prev 1 … 4 5 6 … 12 Next ›. Buttons carry data-page; the caller handles clicks.
+export function pager({ page, pages }) {
+  if (!pages || pages <= 1) return '';
+  const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((x, y) => x - y);
+  const parts = [];
+  nums.forEach((n, i) => {
+    if (i && n - nums[i - 1] > 1) parts.push('<span class="px-2 text-muted">…</span>');
+    parts.push(n === page
+      ? `<span class="min-w-[36px] h-9 px-2 grid place-items-center rounded-md bg-brand text-white text-sm font-medium" aria-current="page">${n}</span>`
+      : `<button class="min-w-[36px] h-9 px-2 rounded-md text-sm hover:bg-gray-100" data-page="${n}" aria-label="Page ${n}">${n}</button>`);
+  });
+  const step = (n, label, off) => off
+    ? `<span class="btn btn-sm opacity-40 pointer-events-none">${label}</span>`
+    : `<button class="btn btn-sm" data-page="${n}">${label}</button>`;
+  return `<nav class="mt-8 flex flex-wrap items-center justify-center gap-1" aria-label="Pages">
+    ${step(page - 1, '‹ Prev', page === 1)}<div class="flex items-center gap-1 mx-1">${parts.join('')}</div>${step(page + 1, 'Next ›', page === pages)}
+  </nav>`;
 }
 
 // Wire up the heart and cart buttons inside any container of listing cards.
@@ -273,11 +300,12 @@ export function bindCardActions(container, listings) {
     if (wish) {
       e.preventDefault();
       if (!getUser()) return toast('Log in to save items to your wishlist.', 'info');
+      if (needsVerification()) return toast(verifyMessage(), 'error');
       const id = Number(wish.dataset.wish);
-      const on = wish.classList.contains('text-coral');
+      const on = wish.classList.contains('text-red-600');
       try {
         await api(`/wishlist/${id}`, { method: on ? 'DELETE' : 'POST' });
-        wish.classList.toggle('text-coral', !on);
+        wish.classList.toggle('text-red-600', !on);
         wish.querySelector('svg').classList.toggle('fill-current', !on);
         toast(on ? 'Removed from wishlist' : 'Saved. We will tell you if the price drops.');
       } catch (err) { toast(err.message, 'error'); }
@@ -297,7 +325,7 @@ export function toast(message, type = 'ok') {
     box = Object.assign(document.createElement('div'), { id: 'toasts', className: 'fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm' });
     document.body.appendChild(box);
   }
-  const color = { ok: 'bg-mint', error: 'bg-coral text-white', info: 'bg-highlight' }[type] || 'bg-card';
+  const color = { ok: 'border-l-4 border-l-green-500', error: 'border-l-4 border-l-red-500', info: 'border-l-4 border-l-brand' }[type] || '';
   const el = document.createElement('div');
   el.className = `toast ${color}`;
   el.setAttribute('role', 'status');
@@ -312,7 +340,7 @@ export function modal(title, bodyHtml, { wide = false } = {}) {
   back.innerHTML = `
     <div class="modal ${wide ? 'max-w-3xl' : ''}" role="dialog" aria-modal="true" aria-label="${h(title)}">
       <div class="flex items-start justify-between gap-4 mb-4">
-        <h2 class="text-2xl font-bold">${h(title)}</h2>
+        <h2 class="text-lg font-semibold">${h(title)}</h2>
         <button class="icon-btn shrink-0" data-close aria-label="Close">${icon(ICONS.x, 'w-4 h-4')}</button>
       </div>
       <div data-body>${bodyHtml}</div>
@@ -371,12 +399,9 @@ export function reportModal(targetType, targetId, title = 'Report a problem') {
 
 // -------------------------------------------------------------- layout
 const LOGO = `
-  <a href="/" class="flex items-center gap-2.5 shrink-0" aria-label="EduMarket home">
-    <span class="relative grid place-items-center w-10 h-10 bg-highlight border-2 border-ink rounded-[10px] shadow-hard-sm rotate-[-6deg]">
-      <span class="font-display font-black text-lg leading-none">E</span>
-      <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-coral border-2 border-ink"></span>
-    </span>
-    <span class="font-display font-black text-2xl tracking-tight">EduMarket</span>
+  <a href="/" class="flex items-center gap-2 shrink-0" aria-label="EduMarket home">
+    <span class="grid place-items-center w-8 h-8 rounded-md bg-brand text-white">${icon(ICONS.book, 'w-5 h-5')}</span>
+    <span class="font-semibold text-lg">EduMarket</span>
   </a>`;
 
 export function renderLayout(active = '') {
@@ -384,14 +409,14 @@ export function renderLayout(active = '') {
   const links = [
     ['catalog', '/catalog.html', 'Browse'],
     ['tutors', '/tutors.html', 'Tutors'],
-    ...(user?.role === 'student' ? [['sell', '/dashboard.html#listings', 'Sell']] : []),
+    ...(user?.role === 'student' && !needsVerification(user) ? [isSeller(user) ? ['sell', '/dashboard.html#listings', 'Sell'] : ['sell', '/dashboard.html#seller', 'Become a seller']] : []),
     ...(user?.role === 'admin' ? [['admin', '/admin.html', 'Admin']] : []),
   ];
   const header = document.getElementById('site-header');
   if (header) {
     header.innerHTML = `
-      <div class="border-b-2 border-ink bg-paper/90 backdrop-blur sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center gap-4">
+      <div class="border-b border-gray-200 bg-white sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-4">
           ${LOGO}
           <nav class="hidden md:flex items-center gap-1 ml-4">
             ${links.map(([k, href, t]) => `<a href="${href}" class="nav-link ${active === k ? 'active' : ''}">${t}</a>`).join('')}
@@ -402,66 +427,67 @@ export function renderLayout(active = '') {
           </form>
           <div class="flex items-center gap-2 ml-auto lg:ml-3">
             <a href="/cart.html" class="icon-btn" aria-label="Cart">${icon(ICONS.cart)}
-              <span data-cart-count class="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 grid place-items-center rounded-full bg-coral text-white border-2 border-ink font-mono text-[10px] font-bold hidden">0</span></a>
+              <span data-cart-count class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-red-600 text-white text-[10px] font-bold hidden">0</span></a>
             ${user ? `
               <a href="/messages.html" class="icon-btn hidden sm:inline-flex" aria-label="Messages">${icon(ICONS.chat)}
-                <span data-msg-count class="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 grid place-items-center rounded-full bg-chalk text-white border-2 border-ink font-mono text-[10px] font-bold hidden">0</span></a>
+                <span data-msg-count class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-brand text-white text-[10px] font-bold hidden">0</span></a>
               <div class="relative">
                 <button class="icon-btn" id="bell-btn" aria-label="Notifications" aria-haspopup="true">${icon(ICONS.bell)}
-                  <span data-notif-count class="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 grid place-items-center rounded-full bg-coral text-white border-2 border-ink font-mono text-[10px] font-bold hidden">0</span></button>
+                  <span data-notif-count class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-red-600 text-white text-[10px] font-bold hidden">0</span></button>
                 <div id="bell-menu" class="dropdown w-[340px] hidden"></div>
               </div>
               <div class="relative">
-                <button class="btn px-2.5 py-1.5" id="user-btn" aria-haspopup="true">
-                  <span class="w-7 h-7 rounded-full bg-chalk text-white grid place-items-center font-bold text-xs border-2 border-ink">${h(initials(user.name))}</span>
+                <button class="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-gray-100 text-sm font-medium" id="user-btn" aria-haspopup="true">
+                  <span class="w-7 h-7 rounded-full bg-brand text-white grid place-items-center font-semibold text-xs">${h(initials(user.name))}</span>
                   <span class="hidden sm:inline max-w-[110px] truncate">${h(user.name.split(' ')[0])}</span>
                 </button>
                 <div id="user-menu" class="dropdown w-56 p-2 hidden">
-                  <div class="px-3 py-2 border-b-2 border-ink/10 mb-1"><div class="font-semibold truncate">${h(user.name)}</div><div class="text-xs text-muted truncate">${h(user.email)}</div></div>
-                  ${user.role === 'admin' ? '<a href="/admin.html" class="block px-3 py-2 rounded-lg hover:bg-ink/5 text-sm font-semibold">Admin console</a>' : `
-                  <a href="/dashboard.html" class="block px-3 py-2 rounded-lg hover:bg-ink/5 text-sm font-semibold">Dashboard</a>
-                  <a href="/dashboard.html#orders" class="block px-3 py-2 rounded-lg hover:bg-ink/5 text-sm">My orders</a>
-                  <a href="/dashboard.html#wishlist" class="block px-3 py-2 rounded-lg hover:bg-ink/5 text-sm">Wishlist</a>
-                  <a href="/messages.html" class="block px-3 py-2 rounded-lg hover:bg-ink/5 text-sm">Messages</a>
-                  <a href="/dashboard.html#profile" class="block px-3 py-2 rounded-lg hover:bg-ink/5 text-sm">Profile</a>`}
-                  <button id="logout-btn" class="w-full text-left px-3 py-2 rounded-lg hover:bg-ink/5 text-sm text-coral font-semibold flex items-center gap-2">${icon(ICONS.logout, 'w-4 h-4')} Log out</button>
+                  <div class="px-3 py-2 border-b border-gray-200 mb-1"><div class="font-semibold truncate">${h(user.name)}</div><div class="text-xs text-muted truncate">${h(user.email)}</div></div>
+                  ${user.role === 'admin' ? '<a href="/admin.html" class="block px-3 py-2 rounded-md hover:bg-gray-100 text-sm">Admin console</a>' : `
+                  <a href="/dashboard.html" class="block px-3 py-2 rounded-md hover:bg-gray-100 text-sm">Dashboard</a>
+                  <a href="/dashboard.html#orders" class="block px-3 py-2 rounded-md hover:bg-gray-100 text-sm">My orders</a>
+                  <a href="/dashboard.html#wishlist" class="block px-3 py-2 rounded-md hover:bg-gray-100 text-sm">Wishlist</a>
+                  <a href="/messages.html" class="block px-3 py-2 rounded-md hover:bg-gray-100 text-sm">Messages</a>
+                  <a href="/dashboard.html#profile" class="block px-3 py-2 rounded-md hover:bg-gray-100 text-sm">Profile</a>`}
+                  <button id="logout-btn" class="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 text-sm text-red-600 flex items-center gap-2">${icon(ICONS.logout, 'w-4 h-4')} Log out</button>
                 </div>
               </div>` : `
               <a href="/login.html" class="btn btn-ghost hidden sm:inline-flex">Log in</a>
-              <a href="/register.html" class="btn btn-primary">Join free</a>`}
+              <a href="/register.html" class="btn btn-primary">Sign up</a>`}
             <button class="icon-btn md:hidden" id="menu-btn" aria-label="Menu">${icon(ICONS.menu)}</button>
           </div>
         </div>
-        <nav id="mobile-nav" class="md:hidden hidden border-t-2 border-ink px-4 py-3 flex flex-col gap-1">
+        <nav id="mobile-nav" class="md:hidden hidden border-t border-gray-200 px-4 py-3 flex flex-col gap-1">
           ${links.map(([k, href, t]) => `<a href="${href}" class="nav-link ${active === k ? 'active' : ''}">${t}</a>`).join('')}
           ${user ? '<a href="/messages.html" class="nav-link">Messages</a>' : '<a href="/login.html" class="nav-link">Log in</a>'}
         </nav>
-      </div>`;
+      </div>
+      ${needsVerification(user) ? `
+      <div class="bg-amber-50 border-b border-amber-200 text-amber-900 text-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>${h(verifyMessage(user))} Until then you can only browse.</span>
+          <a href="/dashboard.html#profile" class="font-medium underline">${user.id_status === 'pending' ? 'Check status' : 'Upload ID card'}</a>
+        </div>
+      </div>` : ''}`;
     bindHeader();
   }
   const footer = document.getElementById('site-footer');
   if (footer) {
     footer.innerHTML = `
-      <div class="mt-20 border-t-2 border-ink bg-ink text-paper">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid gap-10 md:grid-cols-4">
-          <div class="md:col-span-2">
-            <div class="font-display font-black text-3xl">EduMarket</div>
-            <p class="mt-3 text-paper/70 max-w-sm text-sm leading-relaxed">The campus stall for notes, textbooks, lab kits and peer tutoring. Built by students for the Web &amp; Internet Programming Lab, Southeast University.</p>
+      <div class="mt-16 border-t border-gray-200 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col md:flex-row gap-6 justify-between text-sm text-muted">
+          <div>
+            <div class="font-semibold text-gray-900">EduMarket</div>
+            <p class="mt-1 max-w-sm">Web &amp; Internet Programming Lab project, Southeast University. Payments are simulated.</p>
           </div>
-          <div class="text-sm space-y-2">
-            <div class="font-mono text-xs uppercase tracking-widest text-highlight mb-3">Marketplace</div>
-            <a href="/catalog.html?category=notes" class="block hover:underline">Digital notes</a>
-            <a href="/catalog.html?category=textbook" class="block hover:underline">Textbooks</a>
-            <a href="/catalog.html?category=hardware" class="block hover:underline">Lab hardware</a>
-            <a href="/tutors.html" class="block hover:underline">Peer tutoring</a>
-          </div>
-          <div class="text-sm space-y-2">
-            <div class="font-mono text-xs uppercase tracking-widest text-highlight mb-3">Good to know</div>
-            <p class="text-paper/70">Payments are a mock checkout for this project. No real money moves.</p>
-            <p class="text-paper/70">Meet in public campus spots for physical items.</p>
+          <div class="flex flex-wrap gap-x-6 gap-y-2">
+            <a href="/catalog.html?category=notes" class="hover:text-gray-900">Notes</a>
+            <a href="/catalog.html?category=textbook" class="hover:text-gray-900">Textbooks</a>
+            <a href="/catalog.html?category=hardware" class="hover:text-gray-900">Lab hardware</a>
+            <a href="/tutors.html" class="hover:text-gray-900">Tutors</a>
           </div>
         </div>
-        <div class="border-t border-paper/15 py-4 text-center font-mono text-xs text-paper/50">© ${new Date().getFullYear()} EduMarket · Lab project</div>
+        <div class="border-t border-gray-100 py-4 text-center text-xs text-muted">© ${new Date().getFullYear()} EduMarket</div>
       </div>`;
   }
   fillIcons();
@@ -469,7 +495,17 @@ export function renderLayout(active = '') {
   if (user && getToken()) {
     refreshNotifications();
     connectSocket();
+    refreshUser(user);
   }
+}
+
+// Re-read the account so changes made by the admin (ID verified, rejected) show up without logging in again.
+async function refreshUser(stored) {
+  try {
+    const me = await api('/auth/me');
+    setSession(getToken(), { ...stored, ...me });
+    if (me.id_status !== stored.id_status || me.seller_status !== stored.seller_status) location.reload();
+  } catch { /* ignore */ }
 }
 
 const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -500,7 +536,6 @@ function bindHeader() {
 
 // ------------------------------------------------------- notifications
 let notifState = { items: [], unread: 0, unread_messages: 0 };
-const NOTIF_ICON = { sale: '৳', meetup: '⌖', booking: '◷', question: '?', answer: '✎', review: '★', price_drop: '↓', dispute: '!', report: '!', listing: '▤', verification: '✓', cancel: '×', message: '✉' };
 
 export async function refreshNotifications() {
   try {
@@ -516,15 +551,15 @@ function paintCounts() {
 function renderBell() {
   const menu = document.getElementById('bell-menu');
   menu.innerHTML = `
-    <div class="flex items-center justify-between px-4 py-3 border-b-2 border-ink">
-      <span class="font-display font-bold text-lg">Notifications</span>
-      <button class="text-xs font-semibold underline" id="read-all">Mark all read</button>
+    <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+      <span class="font-semibold">Notifications</span>
+      <button class="text-xs text-brand hover:underline" id="read-all">Mark all read</button>
     </div>
     <div class="max-h-[380px] overflow-y-auto">
       ${notifState.items.length ? notifState.items.map((n) => `
-        <a href="${h(n.link || '#')}" data-nid="${n.id}" class="flex gap-3 px-4 py-3 border-b border-ink/10 hover:bg-highlight/30 ${n.is_read ? 'opacity-60' : ''}">
-          <span class="shrink-0 w-8 h-8 rounded-lg border-2 border-ink grid place-items-center font-mono font-bold ${n.is_read ? 'bg-card' : 'bg-highlight'}">${NOTIF_ICON[n.type] || '•'}</span>
-          <span class="text-sm leading-snug">${h(n.message)}<span class="block font-mono text-[10px] text-muted mt-1">${timeAgo(n.created_at)}</span></span>
+        <a href="${h(n.link || '#')}" data-nid="${n.id}" class="flex gap-3 px-4 py-3 border-b border-gray-200 hover:bg-gray-50 ${n.is_read ? 'opacity-60' : ''}">
+          <span class="shrink-0 mt-1.5 w-2 h-2 rounded-full ${n.is_read ? 'bg-gray-300' : 'bg-brand'}"></span>
+          <span class="text-sm leading-snug">${h(n.message)}<span class="block text-[10px] text-muted mt-1">${timeAgo(n.created_at)}</span></span>
         </a>`).join('') : '<p class="p-6 text-sm text-muted text-center">Nothing new yet.</p>'}
     </div>`;
   menu.querySelector('#read-all').addEventListener('click', async (e) => {
@@ -577,6 +612,7 @@ export async function startChat(userId, listingId) {
     location.href = `/login.html?next=${encodeURIComponent(location.pathname + location.search)}`;
     return;
   }
+  if (needsVerification()) { toast(verifyMessage(), 'error'); return; }
   try {
     const { id } = await api('/chat/start', { method: 'POST', body: { user_id: userId, listing_id: listingId || null } });
     location.href = `/messages.html?c=${id}`;

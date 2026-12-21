@@ -4,13 +4,13 @@ const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { abs } = require('../middleware/upload');
 const { notify } = require('../utils/notify');
 const { refreshOrderStatus } = require('./orders');
-const { str, oneOf, id, fail } = require('../utils/http');
+const { str, oneOf, id, fail, pageParams, lastPage } = require('../utils/http');
 
 router.use(requireAuth, requireAdmin);
 
 // GET /api/admin/stats
 router.get('/stats', async (req, res) => {
-  const [[users]] = await db.query("SELECT COUNT(*) AS total, SUM(id_status = 'pending') AS pending_ids, SUM(status = 'suspended') AS suspended FROM users WHERE role = 'student'");
+  const [[users]] = await db.query("SELECT COUNT(*) AS total, SUM(id_status = 'pending') AS pending_ids, SUM(seller_status = 'pending') AS pending_sellers, SUM(seller_status = 'approved') AS sellers, SUM(status = 'suspended') AS suspended FROM users WHERE role = 'student'");
   const [listingRows] = await db.query('SELECT status, COUNT(*) AS n FROM listings GROUP BY status');
   const [[orders]] = await db.query("SELECT COUNT(*) AS total, COALESCE(SUM(total),0) AS gmv, SUM(status = 'disputed') AS disputed FROM orders WHERE status <> 'cancelled'");
   const [[reports]] = await db.query("SELECT SUM(status = 'open') AS open FROM reports");
@@ -26,11 +26,41 @@ router.get('/stats', async (req, res) => {
 // ------------------------------------------------------------ listings
 router.get('/listings', async (req, res) => {
   const status = req.query.status || 'pending';
+  const { page: wanted, perPage } = pageParams(req.query, { perPage: 20, maxPerPage: 100 });
+  const [[{ total }]] = await db.query("SELECT COUNT(*) AS total FROM listings WHERE (? = 'all' OR status = ?)", [status, status]);
+  const pages = lastPage(total, perPage);
+  const page = Math.min(wanted, pages);
   const [rows] = await db.query(
     `SELECT l.id, l.title, l.description, l.course_code, l.category, l.item_condition, l.price, l.stock, l.status, l.admin_note,
-       l.image_path, l.file_path IS NOT NULL AS has_file, l.page_count, l.created_at, u.id AS seller_id, u.name AS seller_name, u.id_status AS seller_id_status
+       l.image_path, l.file_path IS NOT NULL AS has_file, l.page_count, l.created_at, u.id AS seller_id, u.name AS seller_name, u.id_status AS seller_id_status,
+       (SELECT COUNT(*) FROM file_reviews fr WHERE fr.listing_id = l.id) AS file_views,
+       (SELECT fr.created_at FROM file_reviews fr WHERE fr.listing_id = l.id ORDER BY fr.id DESC LIMIT 1) AS last_viewed_at,
+       (SELECT a.name FROM file_reviews fr JOIN users a ON a.id = fr.admin_id WHERE fr.listing_id = l.id ORDER BY fr.id DESC LIMIT 1) AS last_viewed_by
      FROM listings l JOIN users u ON u.id = l.seller_id
-     WHERE (? = 'all' OR l.status = ?) ORDER BY l.created_at DESC LIMIT 200`, [status, status]);
+     WHERE (? = 'all' OR l.status = ?) ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`, [status, status, perPage, (page - 1) * perPage]);
+  res.json({ items: rows, total, page, pages, per_page: perPage });
+});
+
+// GET /api/admin/listings/:id/file  - open the uploaded PDF in the browser for review.
+// Every view is logged and the seller is notified, as promised in the seller agreement.
+router.get('/listings/:id/file', async (req, res) => {
+  const listingId = id(req.params.id);
+  const [[l]] = await db.query('SELECT id, title, file_path, seller_id, status FROM listings WHERE id = ?', [listingId]);
+  if (!l || !l.file_path) fail(404, 'This listing has no file.');
+  await db.query('INSERT INTO file_reviews (listing_id, admin_id) VALUES (?, ?)', [listingId, req.user.id]);
+  await notify(l.seller_id, 'review', l.status === 'pending'
+    ? `An admin is checking the file for "${l.title}". It will be approved soon if it follows the seller agreement.`
+    : `An admin opened the file for "${l.title}" to check it against the seller agreement.`, '/dashboard.html#listings');
+  res.set('Content-Disposition', 'inline; filename="review.pdf"');
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(abs(l.file_path));
+});
+
+// GET /api/admin/listings/:id/file-log  - who opened this file and when
+router.get('/listings/:id/file-log', async (req, res) => {
+  const [rows] = await db.query(
+    'SELECT fr.created_at, a.name AS admin_name FROM file_reviews fr JOIN users a ON a.id = fr.admin_id WHERE fr.listing_id = ? ORDER BY fr.id DESC LIMIT 100',
+    [id(req.params.id)]);
   res.json(rows);
 });
 
@@ -40,6 +70,12 @@ router.put('/listings/:id', async (req, res) => {
   const note = str(req.body.note, { name: 'Note', max: 255, required: action !== 'approve' });
   const [[l]] = await db.query('SELECT * FROM listings WHERE id = ?', [listingId]);
   if (!l) fail(404, 'Listing not found.');
+  if (action === 'approve' && l.file_path) {
+    // The seller agreement promises files are checked before approval: require a review of the current file.
+    const [[seen]] = await db.query(
+      'SELECT COUNT(*) AS n FROM file_reviews WHERE listing_id = ? AND created_at >= COALESCE(?, ?)', [listingId, l.file_updated_at, l.created_at]);
+    if (!seen.n) fail(400, 'Open and check the PDF before approving this listing.');
+  }
   const status = { approve: l.stock === 0 ? 'sold_out' : 'approved', reject: 'rejected', flag: 'flagged' }[action];
   await db.query('UPDATE listings SET status = ?, admin_note = ? WHERE id = ?', [status, note, listingId]);
   const msg = {
@@ -54,12 +90,17 @@ router.put('/listings/:id', async (req, res) => {
 // --------------------------------------------------------------- users
 router.get('/users', async (req, res) => {
   const q = `%${req.query.q || ''}%`;
+  const match = 'u.name LIKE ? OR u.email LIKE ? OR u.student_id LIKE ?';
+  const { page: wanted, perPage } = pageParams(req.query, { perPage: 20, maxPerPage: 100 });
+  const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM users u WHERE ${match}`, [q, q, q]);
+  const pages = lastPage(total, perPage);
+  const page = Math.min(wanted, pages);
   const [rows] = await db.query(
-    `SELECT u.id, u.name, u.email, u.student_id, u.department, u.role, u.id_status, u.status, u.created_at,
+    `SELECT u.id, u.name, u.email, u.student_id, u.department, u.role, u.id_status, u.seller_status, u.status, u.created_at,
        (SELECT COUNT(*) FROM listings l WHERE l.seller_id = u.id AND l.status <> 'archived') AS listings,
        (SELECT COUNT(*) FROM orders o WHERE o.buyer_id = u.id) AS orders
-     FROM users u WHERE u.name LIKE ? OR u.email LIKE ? OR u.student_id LIKE ? ORDER BY u.created_at DESC LIMIT 200`, [q, q, q]);
-  res.json(rows);
+     FROM users u WHERE ${match} ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`, [q, q, q, perPage, (page - 1) * perPage]);
+  res.json({ items: rows, total, page, pages, per_page: perPage });
 });
 
 router.put('/users/:id/status', async (req, res) => {
@@ -92,8 +133,47 @@ router.put('/users/:id/verify', async (req, res) => {
   const note = str(req.body.note, { name: 'Note', max: 200, required: false });
   await db.query('UPDATE users SET id_status = ? WHERE id = ?', [decision, userId]);
   await notify(userId, 'verification',
-    decision === 'verified' ? 'Your student ID is verified. You now have the verified badge.' : `Your student ID was not verified${note ? `: ${note}` : '.'} You can upload it again from your profile.`,
+    decision === 'verified' ? 'Your student ID is verified. You can now buy, sell and book tutors.' : `Your student ID was not verified${note ? `: ${note}` : '.'} You can upload it again from your profile.`,
     '/dashboard.html#profile');
+  res.json({ ok: true });
+});
+
+// ------------------------------------------------------ seller agreements
+const { VERSION: TERMS_VERSION, TERMS } = require('../utils/sellerTerms');
+
+// GET /api/admin/seller-requests?status=pending|approved|rejected|revoked|all
+router.get('/seller-requests', async (req, res) => {
+  const status = req.query.status || 'pending';
+  const [rows] = await db.query(
+    `SELECT a.*, u.name, u.email, u.student_id, u.department, u.id_status, u.created_at AS joined_at, r.name AS reviewed_by_name
+     FROM seller_applications a JOIN users u ON u.id = a.user_id LEFT JOIN users r ON r.id = a.reviewed_by
+     WHERE (? = 'all' OR a.status = ?) ORDER BY a.created_at DESC LIMIT 200`, [status, status]);
+  res.json({ terms_version: TERMS_VERSION, terms: TERMS, requests: rows });
+});
+
+// PUT /api/admin/seller-requests/:id  { decision: approved|rejected|revoked, note }
+router.put('/seller-requests/:id', async (req, res) => {
+  const appId = id(req.params.id);
+  const decision = oneOf(req.body.decision, ['approved', 'rejected', 'revoked'], 'Decision');
+  const note = str(req.body.note, { name: 'Note', max: 255, required: decision !== 'approved' });
+  const [[a]] = await db.query('SELECT id, user_id, status FROM seller_applications WHERE id = ?', [appId]);
+  if (!a) fail(404, 'Seller request not found.');
+  if (decision === 'revoked' ? a.status !== 'approved' : a.status !== 'pending') {
+    fail(400, decision === 'revoked' ? 'Only approved sellers can have their rights revoked.' : 'This request was already reviewed.');
+  }
+  await db.query('UPDATE seller_applications SET status = ?, admin_note = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?', [decision, note, req.user.id, appId]);
+  await db.query('UPDATE users SET seller_status = ? WHERE id = ?', [decision, a.user_id]);
+  if (decision === 'revoked') {
+    // Take their items off the market and cancel open tutoring slots.
+    await db.query("UPDATE listings SET status = 'flagged', admin_note = 'Selling rights revoked by the admin.' WHERE seller_id = ? AND status IN ('approved','pending')", [a.user_id]);
+    await db.query("UPDATE tutoring_slots SET status = 'cancelled' WHERE tutor_id = ? AND status = 'open'", [a.user_id]);
+  }
+  const message = {
+    approved: 'Your seller request was approved. You can now list items and offer tutoring.',
+    rejected: `Your seller request was not approved: ${note}`,
+    revoked: `Your selling rights were removed: ${note}`,
+  }[decision];
+  await notify(a.user_id, 'seller', message, '/dashboard.html#seller');
   res.json({ ok: true });
 });
 
@@ -102,6 +182,7 @@ router.get('/reports', async (req, res) => {
   const status = req.query.status || 'open';
   const [rows] = await db.query(
     `SELECT r.*, u.name AS reporter_name, a.name AS resolved_by_name,
+       (SELECT c.id FROM conversations c WHERE c.report_id = r.id) AS chat_id,
        CASE r.target_type
          WHEN 'listing' THEN (SELECT title FROM listings WHERE id = r.target_id)
          WHEN 'user' THEN (SELECT name FROM users WHERE id = r.target_id)
@@ -159,6 +240,16 @@ router.put('/reports/:id', async (req, res) => {
     }
   }
   await notify(r.reporter_id, 'report', `Your report was ${status}: ${response}`, '/dashboard.html#reports');
+
+  // Post the decision in the group chat for this report (if there is one) and close it.
+  const [[chat]] = await db.query('SELECT id FROM conversations WHERE report_id = ? AND closed_at IS NULL', [reportId]);
+  if (chat) {
+    const { systemNote, emitTo } = require('./chat');
+    await systemNote(chat.id, `${req.user.name} (admin) ${status} this report: ${response}`);
+    await db.query('UPDATE conversations SET closed_at = NOW() WHERE id = ?', [chat.id]);
+    await systemNote(chat.id, 'This chat is now closed and read-only.');
+    await emitTo(chat.id, 'chat:update', { conversationId: chat.id });
+  }
   res.json({ ok: true });
 });
 

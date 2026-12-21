@@ -1,4 +1,4 @@
-import { api, renderLayout, getUser, slotTicket, modal, toast, h, fmtDateTime, stars, timeAgo, qs, toDate, fillIcons } from '../core.js';
+import { api, renderLayout, getUser, needsVerification, verifyMessage, slotTicket, modal, toast, h, fmtDateTime, stars, timeAgo, qs, toDate, fillIcons } from '../core.js';
 import { createCalendar } from '../calendar.js';
 
 renderLayout('tutors');
@@ -54,6 +54,7 @@ function openSlot(slotId) {
   if (s.status !== 'open') { toast('That slot is already taken.', 'error'); return; }
   if (!me) { location.href = `/login.html?next=${encodeURIComponent(`/tutors.html?slot=${slotId}`)}`; return; }
   if (me.role === 'admin') { toast('Admins cannot book tutoring.', 'error'); return; }
+  if (needsVerification(me)) { toast(verifyMessage(me), 'error'); return; }
   if (me.id === s.tutor_id) { toast('This is your own slot.', 'error'); return; }
   const m = modal('Book this session', `
     <div class="space-y-5">
@@ -65,15 +66,15 @@ function openSlot(slotId) {
         <button class="btn btn-primary w-full">Request ${fmtDateTime(s.start_time)}</button>
       </form>
       <div>
-        <h3 class="font-sans font-bold text-sm uppercase tracking-wider">What students said about ${h(s.tutor_name.split(' ')[0])}</h3>
+        <h3 class="font-sans font-bold text-sm">What students said about ${h(s.tutor_name.split(' ')[0])}</h3>
         <div id="tutor-reviews" class="mt-2 space-y-3 text-sm"><div class="skeleton h-12"></div></div>
       </div>
     </div>`, { wide: true });
   api(`/tutoring/tutors/${s.tutor_id}/reviews`).then((rows) => {
     m.body.querySelector('#tutor-reviews').innerHTML = rows.slice(0, 4).map((r) => `
-      <div class="border-b border-ink/15 pb-2 last:border-0">${stars(r.rating, 'text-[13px]')} <span class="code-stamp ml-1">${h(r.course_code)}</span>
-        ${r.comment ? `<p class="mt-1">${h(r.comment)}</p>` : ''}<div class="font-mono text-[11px] text-muted">${h(r.student)} · ${timeAgo(r.rated_at)}</div></div>`).join('')
-      || '<p class="text-muted">No ratings yet. You could be the first.</p>';
+      <div class="border-b border-gray-200 pb-2 last:border-0">${stars(r.rating, 'text-[13px]')} <span class="code-stamp ml-1">${h(r.course_code)}</span>
+        ${r.comment ? `<p class="mt-1">${h(r.comment)}</p>` : ''}<div class="text-[11px] text-muted">${h(r.student)} · ${timeAgo(r.rated_at)}</div></div>`).join('')
+      || '<p class="text-muted">No ratings yet.</p>';
   });
   m.body.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();

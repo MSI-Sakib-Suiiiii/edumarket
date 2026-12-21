@@ -33,6 +33,15 @@ function oneOf(value, list, name) {
   return value;
 }
 
+// Read ?page= and ?per_page= and work out the SQL offset. Pages count from 1.
+function pageParams(query, { perPage = 12, maxPerPage = 48 } = {}) {
+  const size = Math.min(Math.max(parseInt(query.per_page, 10) || perPage, 1), maxPerPage);
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  return { page, perPage: size };
+}
+// Number of the last page for a total (always at least 1).
+const lastPage = (total, perPage) => Math.max(1, Math.ceil(total / perPage));
+
 const id = (value) => {
   const n = Number(value);
   if (!Number.isInteger(n) || n < 1) fail(400, 'Invalid id.');
@@ -46,4 +55,4 @@ function dateTime(value, name) {
   return `${m[1]} ${m[2]}${m[3] || ':00'}`;
 }
 
-module.exports = { HttpError, fail, str, num, oneOf, id, dateTime };
+module.exports = { HttpError, fail, str, num, oneOf, id, dateTime, pageParams, lastPage };

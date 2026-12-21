@@ -1,9 +1,1 @@
-/* Self-hosted fonts (served from node_modules by server.js, works offline) */
-@import url('/vendor/fonts/fraunces/full.css');
-@import url('/vendor/fonts/instrument-sans/400.css');
-@import url('/vendor/fonts/instrument-sans/500.css');
-@import url('/vendor/fonts/instrument-sans/600.css');
-@import url('/vendor/fonts/instrument-sans/700.css');
-@import url('/vendor/fonts/plex-mono/400.css');
-@import url('/vendor/fonts/plex-mono/500.css');
-@import url('/vendor/fonts/plex-mono/600.css');
+/* System fonts are used (see tailwind.config.js). */

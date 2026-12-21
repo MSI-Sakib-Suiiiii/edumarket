@@ -4,30 +4,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        ink: '#161616',
-        paper: '#F3EDE0',
-        card: '#FFFDF7',
-        chalk: { DEFAULT: '#1F5F4A', dark: '#164536', light: '#DCEBE3' },
-        highlight: '#FFD449',
-        coral: '#E4572E',
-        sky: '#A9CFE8',
-        mint: '#B9E3C6',
-        peach: '#F4A582',
-        lilac: '#CDBDF2',
-        muted: '#5E5A52',
+        brand: { DEFAULT: '#2563EB', dark: '#1D4ED8', light: '#EFF6FF' },
+        muted: '#6B7280',
       },
       fontFamily: {
-        display: ['"Fraunces Variable"', 'Georgia', 'serif'],
-        sans: ['"Instrument Sans"', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        sans: ['system-ui', '-apple-system', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
       },
-      boxShadow: {
-        hard: '4px 4px 0 0 #161616',
-        'hard-sm': '2px 2px 0 0 #161616',
-        'hard-lg': '7px 7px 0 0 #161616',
-        none: 'none',
-      },
-      borderRadius: { card: '14px' },
     },
   },
   plugins: [],

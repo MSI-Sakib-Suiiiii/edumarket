@@ -103,6 +103,21 @@ async function main() {
   check('full PDF needs login', blocked.status === 401);
   const recs = await get('/api/listings/1/recommendations');
   check('listing recommendations returned', recs.status === 200 && Array.isArray(recs.data.same_course));
+  section('Pages');
+  const everyListing = await get('/api/listings?limit=100');
+  const p1 = await get('/api/listings?page=1&per_page=5');
+  const p2 = await get('/api/listings?page=2&per_page=5');
+  check('page 1 has 5 listings and the true total', p1.status === 200 && p1.data.items.length === 5 && p1.data.total === everyListing.data.length && p1.data.pages === Math.ceil(everyListing.data.length / 5));
+  check('page 2 has different listings', p2.data.page === 2 && p2.data.items.every((l) => !p1.data.items.some((x) => x.id === l.id)));
+  const pAll = [];
+  for (let n = 1; n <= p1.data.pages; n++) pAll.push(...(await get(`/api/listings?page=${n}&per_page=5`)).data.items);
+  check('all pages together list every listing once', pAll.length === everyListing.data.length && new Set(pAll.map((l) => l.id)).size === everyListing.data.length);
+  const past = await get('/api/listings?page=999&per_page=5');
+  check('a page past the end shows the last page', past.data.page === p1.data.pages && past.data.items.length > 0);
+  const filtered = await get('/api/listings?page=1&category=notes');
+  check('filters apply to the total', filtered.data.total === everyListing.data.filter((l) => l.category === 'notes').length);
+  const st = await get('/api/stats');
+  check('category counts add up to all live listings', Object.values(st.data.by_category).reduce((a, b) => a + b, 0) === st.data.listings);
   const slots = await get('/api/tutoring/slots');
   check('public tutoring slots listed', slots.status === 200 && slots.data.length > 0);
   check('pending listing hidden from guests', (await get('/api/listings/15')).status === 404);
@@ -120,6 +135,19 @@ async function main() {
   form.append('id_card', new Blob([fs.readFileSync(path.join(__dirname, '..', 'public', 'img', 'favicon.svg'))], { type: 'image/png' }), 'id.png');
   const reg = await call('POST', '/api/auth/register', { form });
   check('register with ID card returns token, ID pending', reg.status === 201 && reg.data.token && reg.data.user.id_status === 'pending');
+  const noIdForm = new FormData();
+  for (const [k, v] of form.entries()) {
+    if (k === 'id_card') continue;
+    noIdForm.append(k, k === 'email' ? `noid${stamp}@edumarket.test` : k === 'student_id' ? `2027${stamp}` : v);
+  }
+  check('register without an ID card is refused', (await call('POST', '/api/auth/register', { form: noIdForm })).status === 400);
+  const P = reg.data.token; // ID pending, not verified yet
+  check('unverified student cannot check out', (await post('/api/orders', { items: [{ listing_id: 13 }], payment_method: 'cash' }, { token: P })).status === 403);
+  check('unverified student cannot list items', (await call('POST', '/api/listings', { token: P, form: new FormData() })).status === 403);
+  check('unverified student cannot use the wishlist', (await post('/api/wishlist/13', {}, { token: P })).status === 403);
+  check('unverified student cannot start a chat', (await post('/api/chat/start', { user_id: 2 }, { token: P })).status === 403);
+  check('unverified student cannot book tutoring', (await post('/api/tutoring/slots/1/book', { note: 'hi' }, { token: P })).status === 403);
+  check('unverified student can still browse', (await get('/api/listings', { token: P })).status === 200);
   const dupe = await call('POST', '/api/auth/register', { form });
   check('duplicate email is refused', dupe.status === 409);
   const bad = await post('/api/auth/login', { email: 'rafi@edumarket.test', password: 'wrong' });
@@ -153,8 +181,17 @@ async function main() {
   fake.append('file', new Blob(['not a pdf'], { type: 'application/pdf' }), 'fake.pdf');
   check('fake PDF is refused', (await call('POST', '/api/listings', { token: R, form: fake })).status === 400);
   const queue = await get('/api/admin/listings?status=pending', { token: admin });
-  check('admin sees it in the queue', queue.data.some((l) => l.id === newId));
+  check('admin sees it in the queue', queue.data.items.some((l) => l.id === newId) && queue.data.total >= 1);
   check('students cannot use admin API', (await get('/api/admin/stats', { token: N })).status === 403);
+  check('approval is refused before the file is checked', (await put(`/api/admin/listings/${newId}`, { action: 'approve' }, { token: admin })).status === 400);
+  check('admin cannot use the plain download link', (await get(`/api/listings/${newId}/download`, { token: admin })).status === 403);
+  const review = await call('GET', `/api/admin/listings/${newId}/file`, { token: admin, raw: true });
+  check('admin opens the PDF inline for review', review.status === 200 && (review.headers.get('content-disposition') || '').startsWith('inline'));
+  check('students cannot open the review file', (await get(`/api/admin/listings/${newId}/file`, { token: N })).status === 403);
+  const reviewNote = await get('/api/notifications', { token: R });
+  check('seller notified that the file is being checked', reviewNote.data.items.some((n) => n.type === 'review' && n.message.includes('E2E Test DBMS')));
+  const fileLog = await get(`/api/admin/listings/${newId}/file-log`, { token: admin });
+  check('file view is logged', fileLog.status === 200 && fileLog.data.length === 1);
   const appr = await put(`/api/admin/listings/${newId}`, { action: 'approve' }, { token: admin });
   check('admin approves listing', appr.status === 200 && appr.data.status === 'approved');
   check('reject needs a reason', (await put('/api/admin/listings/16', { action: 'reject' }, { token: admin })).status === 400);
@@ -238,6 +275,38 @@ async function main() {
   check('strangers cannot read the chat', (await get(`/api/chat/${start.data.id}/messages`, { token: T })).status === 404);
   const bad1 = await socketClient('bad-token').then(() => false).catch(() => true);
   check('socket refuses a bad token', bad1);
+  check('a student cannot open a chat with the admin', (await post('/api/chat/start', { user_id: 1 }, { token: N })).status === 403);
+  const pId = reg.data.user.id;
+  check('unverified students cannot be messaged by students', (await post('/api/chat/start', { user_id: pId }, { token: N })).status === 403);
+  const adminDm = await post('/api/chat/start', { user_id: pId }, { token: admin });
+  check('admin opens a direct chat with an unverified student', adminDm.status === 200 && adminDm.data.id);
+  await post(`/api/chat/${adminDm.data.id}/messages`, { body: 'Please upload a clearer photo of your ID card.' }, { token: admin });
+  const pList = await get('/api/chat', { token: P });
+  check('unverified student sees the admin chat with an unread count', pList.data.length === 1 && pList.data[0].other_role === 'admin' && pList.data[0].unread === 1);
+  check('unverified student can reply to the admin', (await post(`/api/chat/${adminDm.data.id}/messages`, { body: 'Uploaded a new one.' }, { token: P })).status === 201);
+  check('unverified student still cannot reach other students', (await post('/api/chat/start', { user_id: rafi.user.id }, { token: P })).status === 403);
+
+  section('Group chats');
+  const grp = await post('/api/chat/groups', { title: 'Meetup help', user_ids: [rafi.user.id, nusrat.user.id] }, { token: admin });
+  check('admin creates a group chat', grp.status === 201 && grp.data.id);
+  check('students cannot create groups', (await post('/api/chat/groups', { title: 'x', user_ids: [2] }, { token: N })).status === 403);
+  sR.events.length = 0; // ignore earlier chats' events
+  sN.emit('chat:send', { conversationId: grp.data.id, body: 'Hello everyone' });
+  const gLive = await sR.waitFor('chat:message').catch(() => null);
+  check('group members receive messages live', gLive && gLive.conversation_id === grp.data.id && gLive.sender_name);
+  const addT = await post(`/api/chat/${grp.data.id}/members`, { user_id: tanvir.user.id }, { token: admin });
+  check('admin adds a person', addT.status === 200 || addT.status === 201);
+  const gDetail = await get(`/api/chat/${grp.data.id}`, { token: T });
+  check('the added person sees 4 members', gDetail.status === 200 && gDetail.data.members.length === 4);
+  const gMsgs = await get(`/api/chat/${grp.data.id}/messages`, { token: T });
+  check('a system note records who was added', gMsgs.data.some((m) => m.kind === 'system' && m.body.includes('added')));
+  check('students cannot add people', (await post(`/api/chat/${grp.data.id}/members`, { user_id: 4 }, { token: N })).status === 403);
+  check('admin removes a person', (await call('DELETE', `/api/chat/${grp.data.id}/members/${tanvir.user.id}`, { token: admin })).status === 200);
+  check('a removed person loses access', (await get(`/api/chat/${grp.data.id}/messages`, { token: T })).status === 404);
+  check('admin closes the chat', (await put(`/api/chat/${grp.data.id}/close`, { closed: true }, { token: admin })).status === 200);
+  check('a closed chat refuses new messages', (await post(`/api/chat/${grp.data.id}/messages`, { body: 'hi' }, { token: N })).status === 400);
+  check('admin can reopen it', (await put(`/api/chat/${grp.data.id}/close`, { closed: false }, { token: admin })).status === 200
+    && (await post(`/api/chat/${grp.data.id}/messages`, { body: 'back' }, { token: N })).status === 201);
   sR.close();
   sN.close();
 
@@ -287,11 +356,20 @@ async function main() {
     check('order marked disputed', (await get('/api/orders/mine', { token: N })).data.find((x) => x.id === meetupOrder.data.order_id).status === 'disputed');
     const tNotes = await get('/api/notifications', { token: T });
     check('seller notified about the dispute', tNotes.data.items.some((n) => n.type === 'dispute'));
+    const dchat = await post(`/api/chat/report/${dispute.data.id}`, {}, { token: admin });
+    check('admin opens a dispute group chat from the report', dchat.status === 201 || dchat.status === 200);
+    const dd = await get(`/api/chat/${dchat.data.id}`, { token: T });
+    check('buyer, seller and admin are all in it', dd.status === 200 && dd.data.members.length === 3 && dd.data.title.startsWith('Dispute'));
+    check('opening it again reuses the same chat', (await post(`/api/chat/report/${dispute.data.id}`, {}, { token: admin })).data.id === dchat.data.id);
+    check('report shows its chat', (await get('/api/admin/reports', { token: admin })).data.find((r) => r.id === dispute.data.id)?.chat_id === dchat.data.id);
+    check('seller can answer in the dispute chat', (await post(`/api/chat/${dchat.data.id}/messages`, { body: 'I was sick both days, sorry.' }, { token: T })).status === 201);
     const refund = await put(`/api/admin/reports/${dispute.data.id}`, { status: 'resolved', response: 'Seller missed two meetups, buyer refunded.', action: 'refund' }, { token: admin });
     check('admin resolves with a mock refund', refund.status === 200);
     const back = (await get('/api/orders/mine', { token: N })).data.find((x) => x.id === meetupOrder.data.order_id);
     check('item cancelled and order closed', back.items[0].status === 'cancelled' && back.status !== 'disputed');
     check('stock restored', (await get('/api/listings/11')).data.stock === 1);
+    const after = await get(`/api/chat/${dchat.data.id}`, { token: N });
+    check('resolving the report closes its chat', !!after.data.closed_at);
   }
   const hide = await put(`/api/admin/reports/${listingReport.data.id}`, { status: 'resolved', response: 'Copied slides are not allowed.', action: 'hide_listing' }, { token: admin });
   check('admin hides the reported listing', hide.status === 200 && (await get('/api/listings/7')).status === 404);
@@ -305,9 +383,35 @@ async function main() {
   check('admin can view the private ID image', img.status === 200);
   check('ID images are not public', (await get(`/storage/ids/x.png`)).status === 404);
   check('admin verifies the ID', (await put(`/api/admin/users/${newUser.id}/verify`, { decision: 'verified' }, { token: admin })).status === 200);
+  check('verified student is unlocked', (await post('/api/wishlist/13', {}, { token: P })).status < 300);
+
+  section('Become a seller');
+  check('a buyer cannot list items', (await call('POST', '/api/listings', { token: P, form: new FormData() })).status === 403);
+  check('a buyer cannot post tutoring slots', (await post('/api/tutoring/slots', { course_code: 'CSE 221' }, { token: N })).status === 403);
+  const terms = await get('/api/seller/terms');
+  check('seller agreement terms are public', terms.status === 200 && terms.data.terms.length >= 5 && !!terms.data.review_consent);
+  const apply = { signature_name: 'Test Student', phone: '01711000000', sells: ['notes', 'tutoring'], about: 'My notes', agree: true, review_consent: true };
+  check('file review consent is required', (await post('/api/seller/apply', { ...apply, review_consent: false }, { token: P })).status === 400);
+  check('agreement must be accepted', (await post('/api/seller/apply', { ...apply, agree: false }, { token: P })).status === 400);
+  check('signature must match the account name', (await post('/api/seller/apply', { ...apply, signature_name: 'Someone Else' }, { token: P })).status === 400);
+  check('signed agreement is sent', (await post('/api/seller/apply', apply, { token: P })).status === 201);
+  check('cannot apply twice while pending', (await post('/api/seller/apply', apply, { token: P })).status === 400);
+  check('still cannot list while pending', (await call('POST', '/api/listings', { token: P, form: new FormData() })).status === 403);
+  const sreqs = await get('/api/admin/seller-requests?status=pending', { token: admin });
+  const sreq = sreqs.data.requests.find((r) => r.email === `test${stamp}@edumarket.test`);
+  check('admin sees the signed agreement', !!sreq && sreq.signature_name === 'Test Student' && sreq.sells === 'notes,tutoring');
+  check('students cannot review seller requests', (await get('/api/admin/seller-requests', { token: N })).status === 403);
+  check('admin approves the seller', (await put(`/api/admin/seller-requests/${sreq.id}`, { decision: 'approved' }, { token: admin })).status === 200);
+  const myApp = await get('/api/seller/application', { token: P });
+  check('student sees seller approval', myApp.data.seller_status === 'approved');
+  check('approved seller can reach listing creation', (await call('POST', '/api/listings', { token: P, form: new FormData() })).status === 400);
+  check('admin can revoke selling rights', (await put(`/api/admin/seller-requests/${sreq.id}`, { decision: 'revoked', note: 'Test revoke' }, { token: admin })).status === 200);
+  check('revoked seller cannot list', (await call('POST', '/api/listings', { token: P, form: new FormData() })).status === 403);
   check('admin suspends a user', (await put(`/api/admin/users/${newUser.id}/status`, { status: 'suspended' }, { token: admin })).status === 200);
   check('suspended user is locked out', (await get('/api/auth/me', { token: reg.data.token })).status === 403);
   check('admin reactivates the user', (await put(`/api/admin/users/${newUser.id}/status`, { status: 'active' }, { token: admin })).status === 200);
+  const up = await get('/api/admin/users?page=1&per_page=3', { token: admin });
+  check('admin users list is paged', up.status === 200 && up.data.items.length === 3 && up.data.total >= 7 && up.data.pages >= 3);
   const adminStats = await get('/api/admin/stats', { token: admin });
   check('admin stats load', adminStats.status === 200 && adminStats.data.users.total >= 7);
   const course = await post('/api/admin/courses', { code: `CSE ${stamp.slice(-3)}9`, title: 'E2E Test Course', department: 'CSE' }, { token: admin });

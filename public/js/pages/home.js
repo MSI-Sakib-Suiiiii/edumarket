@@ -9,29 +9,27 @@ const [stats, courses, recs, slots] = await Promise.all([
 // Popular course chips
 document.getElementById('hot-courses').insertAdjacentHTML('beforeend',
   [...courses].sort((a, b) => b.listings - a.listings).slice(0, 5)
-    .map((c) => `<a href="/catalog.html?course=${encodeURIComponent(c.code)}" class="code-stamp hover:bg-highlight">${h(c.code)}</a>`).join(''));
+    .map((c) => `<a href="/catalog.html?course=${encodeURIComponent(c.code)}" class="code-stamp hover:bg-gray-200">${h(c.code)}</a>`).join(''));
 
-// Stats ticker
+// Site stats
 document.getElementById('stats-strip').innerHTML = [
-  `${stats.listings} live listings`, `${stats.students} students`, `${stats.downloads} notes unlocked`, `${stats.tutors} peer tutors`, 'mock checkout · no real money',
-].map((t, i) => `<span>${i ? '✦ ' : ''}${t}</span>`).join('');
+  [stats.listings, 'listings'], [stats.students, 'students'], [stats.downloads, 'notes downloaded'], [stats.tutors, 'tutors'],
+].map(([n, t]) => `<span><b class="text-gray-900">${n}</b> ${t}</span>`).join('');
 
 // Category tiles with counts
-const counts = { notes: 0, textbook: 0, hardware: 0 };
-const all = await api('/listings?limit=100');
-all.forEach((l) => { counts[l.category] += 1; });
+const counts = { notes: 0, textbook: 0, hardware: 0, ...stats.by_category };
 const blurbs = {
-  notes: 'Typed and handwritten PDFs. Preview two pages, unlock all of it instantly.',
-  textbook: 'Last semester’s copies, half the bookshop price. Meet on campus.',
-  hardware: 'Arduinos, breadboards, multimeters. Tested by the student who used them.',
+  notes: 'PDF notes from students who took the course. You can preview the first two pages.',
+  textbook: 'Used textbooks, usually much cheaper than the bookshop.',
+  hardware: 'Arduino boards, breadboards, multimeters and other lab equipment.',
 };
-document.getElementById('category-tiles').innerHTML = Object.entries(CATEGORY).map(([key, c], i) => `
-  <a href="/catalog.html?category=${key}" class="panel ${c.bg} ${c.pattern} p-6 flex flex-col gap-10 transition-transform hover:-translate-y-1 hover:shadow-hard-lg ${['rotate-[-1deg]', 'rotate-[0.6deg]', 'rotate-[-0.4deg]'][i]}">
-    <div class="flex items-start justify-between">
-      <span class="w-14 h-14 rounded-xl bg-card border-2 border-ink grid place-items-center shadow-hard-sm">${icon(c.icon, 'w-7 h-7')}</span>
-      <span class="font-mono text-sm font-semibold bg-card border-2 border-ink rounded-md px-2 py-0.5">${counts[key]} live</span>
+document.getElementById('category-tiles').innerHTML = Object.entries(CATEGORY).map(([key, c]) => `
+  <a href="/catalog.html?category=${key}" class="panel p-5 flex gap-4 items-start hover:border-brand transition-colors">
+    <span class="shrink-0 w-10 h-10 rounded-md grid place-items-center ${c.bg}">${icon(c.icon, 'w-5 h-5')}</span>
+    <div>
+      <h3 class="font-semibold">${c.label} <span class="text-sm font-normal text-muted">(${counts[key]})</span></h3>
+      <p class="mt-1 text-sm text-muted">${blurbs[key]}</p>
     </div>
-    <div><h3 class="text-3xl font-black">${c.label}</h3><p class="mt-2 text-sm text-ink/80 max-w-xs">${blurbs[key]}</p></div>
   </a>`).join('');
 
 // Recommendations
@@ -44,4 +42,4 @@ bindCardActions(grid, recs.items);
 const open = slots.filter((s) => s.status === 'open').slice(0, 4);
 document.getElementById('slot-list').innerHTML = open.length
   ? open.map((s) => slotTicket(s, { action: `<a href="/tutors.html?slot=${s.id}" class="btn btn-sm btn-primary mt-2">Book</a>` })).join('')
-  : '<div class="empty md:col-span-2">No open tutoring slots this week. Check back soon.</div>';
+  : '<div class="empty md:col-span-2">No open tutoring slots right now.</div>';

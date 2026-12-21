@@ -8,7 +8,7 @@ CREATE DATABASE edumarket CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE edumarket;
 
 -- ---------------------------------------------------------------------
--- 1. users  (one student account can buy, sell and tutor; admins moderate)
+-- 1. users  (students buy; approved sellers can also sell and tutor; admins moderate)
 -- ---------------------------------------------------------------------
 CREATE TABLE users (
   id             INT AUTO_INCREMENT PRIMARY KEY,
@@ -22,6 +22,7 @@ CREATE TABLE users (
   role           ENUM('student','admin') NOT NULL DEFAULT 'student',
   id_card_path   VARCHAR(255) NULL,
   id_status      ENUM('unverified','pending','verified','rejected') NOT NULL DEFAULT 'unverified',
+  seller_status  ENUM('none','pending','approved','rejected','revoked') NOT NULL DEFAULT 'none',  -- every student is a buyer; selling needs an approved seller agreement
   status         ENUM('active','suspended') NOT NULL DEFAULT 'active',
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -51,6 +52,7 @@ CREATE TABLE listings (
   image_path     VARCHAR(255) NULL,              -- public cover image
   file_path      VARCHAR(255) NULL,              -- private PDF (notes only)
   page_count     INT NULL,
+  file_updated_at DATETIME NULL,  -- when the PDF was last uploaded; an admin must review it after this before approval
   status         ENUM('pending','approved','rejected','flagged','sold_out','archived') NOT NULL DEFAULT 'pending',
   admin_note     VARCHAR(255) NULL,
   views          INT NOT NULL DEFAULT 0,
@@ -185,31 +187,51 @@ CREATE TABLE notifications (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 9. conversations + messages  (real-time buyer/seller chat)
+-- 9. conversations + members + messages  (real-time chat, like a messenger)
+--    direct: two people (user_a/user_b keep each pair unique)
+--    group:  created by an admin, e.g. a dispute chat with the buyer and the seller
 -- ---------------------------------------------------------------------
 CREATE TABLE conversations (
   id               INT AUTO_INCREMENT PRIMARY KEY,
-  user_a           INT NOT NULL,   -- always the smaller user id
-  user_b           INT NOT NULL,
-  listing_id       INT NULL,       -- the listing the chat was last about
+  type             ENUM('direct','group') NOT NULL DEFAULT 'direct',
+  title            VARCHAR(150) NULL,       -- group chats only
+  user_a           INT NULL,                -- direct chats only: always the smaller user id
+  user_b           INT NULL,
+  listing_id       INT NULL,                -- the listing the chat was last about
+  report_id        INT NULL,                -- dispute chat opened from this report
+  created_by       INT NULL,
+  closed_at        DATETIME NULL,           -- an admin closed the group, it is read-only
   last_message_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_pair (user_a, user_b),
+  UNIQUE KEY uq_report (report_id),
   CONSTRAINT fk_conv_a       FOREIGN KEY (user_a)     REFERENCES users(id)    ON DELETE CASCADE,
   CONSTRAINT fk_conv_b       FOREIGN KEY (user_b)     REFERENCES users(id)    ON DELETE CASCADE,
-  CONSTRAINT fk_conv_listing FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL
+  CONSTRAINT fk_conv_listing FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL,
+  CONSTRAINT fk_conv_creator FOREIGN KEY (created_by) REFERENCES users(id)    ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE conversation_members (
+  conversation_id  INT NOT NULL,
+  user_id          INT NOT NULL,
+  last_read_id     INT NOT NULL DEFAULT 0,  -- id of the last message this member has seen
+  joined_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (conversation_id, user_id),
+  CONSTRAINT fk_cm_conv FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cm_user FOREIGN KEY (user_id)         REFERENCES users(id)         ON DELETE CASCADE,
+  INDEX idx_cm_user (user_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE messages (
   id               INT AUTO_INCREMENT PRIMARY KEY,
   conversation_id  INT NOT NULL,
-  sender_id        INT NOT NULL,
+  sender_id        INT NULL,                -- NULL for system notes ("Admin added Rafi")
+  kind             ENUM('text','system') NOT NULL DEFAULT 'text',
   body             VARCHAR(1000) NOT NULL,
-  is_read          TINYINT(1) NOT NULL DEFAULT 0,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_msg_conv   FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
   CONSTRAINT fk_msg_sender FOREIGN KEY (sender_id)       REFERENCES users(id)         ON DELETE CASCADE,
-  INDEX idx_msg_conv (conversation_id, created_at)
+  INDEX idx_msg_conv (conversation_id, id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -230,4 +252,39 @@ CREATE TABLE reports (
   CONSTRAINT fk_rep_reporter FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_rep_admin    FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_rep_status (status)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 11. seller_applications  (the signed seller agreement, reviewed by an admin)
+-- ---------------------------------------------------------------------
+CREATE TABLE seller_applications (
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT NOT NULL,
+  signature_name  VARCHAR(100) NOT NULL,          -- full name typed as the signature
+  phone           VARCHAR(20)  NOT NULL,
+  sells           VARCHAR(60)  NOT NULL,          -- comma list: notes,textbook,hardware,tutoring
+  about           VARCHAR(500) NULL,
+  terms_version   VARCHAR(10)  NOT NULL,
+  review_consent  TINYINT(1)   NOT NULL DEFAULT 0,  -- seller allows admins to open uploaded files for review
+  status          ENUM('pending','approved','rejected','revoked') NOT NULL DEFAULT 'pending',
+  admin_note      VARCHAR(255) NULL,
+  reviewed_by     INT NULL,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at     DATETIME NULL,
+  CONSTRAINT fk_sa_user  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sa_admin FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_sa_status (status)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 12. file_reviews  (every time an admin opens an uploaded notes file)
+-- ---------------------------------------------------------------------
+CREATE TABLE file_reviews (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  listing_id  INT NOT NULL,
+  admin_id    INT NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_fr_listing FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE,
+  CONSTRAINT fk_fr_admin   FOREIGN KEY (admin_id)   REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_fr_listing (listing_id, created_at)
 ) ENGINE=InnoDB;

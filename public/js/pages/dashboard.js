@@ -1,7 +1,7 @@
 import {
   api, renderLayout, requireLogin, getUser, setSession, getToken, toast, modal, h, money, fmtDate, fmtDateTime, timeAgo, toDate,
   toInputDateTime, CATEGORY, CONDITION, icon, ICONS, statusChip, stars, starPicker, bindStarPicker, downloadFile,
-  startChat, reportModal, fillIcons,
+  startChat, reportModal, fillIcons, needsVerification, isSeller,
 } from '../core.js';
 import { createCalendar } from '../calendar.js';
 
@@ -12,14 +12,23 @@ document.getElementById('dash-title').textContent = `Hi, ${user.name.split(' ')[
 const panel = document.getElementById('panel');
 let courses = [];
 let charts = [];
+// Until an admin verifies the student ID, only the Profile tab (ID upload and status) is available.
+let locked = needsVerification(user);
+// Students are buyers. These tabs are only for students whose seller agreement was approved.
+const SELLER_TABS = ['overview', 'sales', 'listings', 'tutoring'];
+let seller = isSeller(user);
 
 const TABS = {
   overview: renderOverview, orders: renderOrders, sales: renderSales, listings: renderListings,
   tutoring: renderTutoring, bookings: renderBookings, wishlist: renderWishlist, reports: renderReports, profile: renderProfile,
+  seller: renderSeller,
 };
 
 async function route() {
-  const tab = TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'overview';
+  let tab = TABS[location.hash.slice(1)] ? location.hash.slice(1) : seller ? 'overview' : 'orders';
+  if (!seller && SELLER_TABS.includes(tab)) tab = 'seller';
+  if (locked) tab = 'profile';
+  document.getElementById('seller-prompt').classList.toggle('hidden', tab === 'seller');
   document.querySelectorAll('[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
   charts.forEach((c) => c.destroy());
   charts = [];
@@ -38,64 +47,64 @@ document.querySelector('[data-quick="new-listing"]').addEventListener('click', (
 document.querySelector('[data-quick="new-slot"]').addEventListener('click', () => slotForm());
 
 const courseOptions = (selected) => courses.map((c) => `<option value="${h(c.code)}" ${c.code === selected ? 'selected' : ''}>${h(c.code)} · ${h(c.title)}</option>`).join('');
-const PICK_BG = { notes: 'has-[:checked]:bg-highlight', textbook: 'has-[:checked]:bg-sky', hardware: 'has-[:checked]:bg-peach' };
+const PICK_BG = { notes: 'has-[:checked]:bg-amber-100', textbook: 'has-[:checked]:bg-blue-100', hardware: 'has-[:checked]:bg-orange-100' };
 const card = (inner, cls = '') => `<div class="panel p-6 ${cls}">${inner}</div>`;
-const emptyBox = (title, text, btn = '') => `<div class="empty"><div class="font-display text-2xl font-bold text-ink">${title}</div><p class="mt-2">${text}</p>${btn}</div>`;
+const emptyBox = (title, text, btn = '') => `<div class="empty"><div class="text-lg font-semibold text-gray-900">${title}</div><p class="mt-2">${text}</p>${btn}</div>`;
 
 // ================================================================ overview
 async function renderOverview() {
   const s = await api('/orders/seller-stats');
   const t = s.totals;
   const tiles = [
-    ['Revenue', money(t.revenue), 'bg-highlight', 'From items you sold'],
-    ['Items sold', t.items_sold, 'bg-sky', `${t.buyers} different buyers`],
-    ['Seller rating', t.avg_rating ? `★ ${t.avg_rating}` : '–', 'bg-mint', `${t.reviews} reviews`],
-    ['Tutoring', money(s.tutoring.earned), 'bg-peach', `${s.tutoring.sessions} sessions${s.tutoring.avg_rating ? ` · ★ ${s.tutoring.avg_rating}` : ''}`],
+    ['Revenue', money(t.revenue), 'bg-amber-100', 'From items you sold'],
+    ['Items sold', t.items_sold, 'bg-blue-100', `${t.buyers} different buyers`],
+    ['Seller rating', t.avg_rating ? `★ ${t.avg_rating}` : '–', 'bg-green-100', `${t.reviews} reviews`],
+    ['Tutoring', money(s.tutoring.earned), 'bg-orange-100', `${s.tutoring.sessions} sessions${s.tutoring.avg_rating ? ` · ★ ${s.tutoring.avg_rating}` : ''}`],
   ];
   panel.innerHTML = `
-    ${t.pending_meetups ? `<a href="#sales" class="panel-flat bg-highlight p-4 mb-6 flex items-center justify-between font-semibold">You have ${t.pending_meetups} sale${t.pending_meetups > 1 ? 's' : ''} waiting for a meetup. <span class="btn btn-sm">Open sales</span></a>` : ''}
+    ${t.pending_meetups ? `<a href="#sales" class="panel-flat bg-amber-50 border-amber-200 p-4 mb-6 flex items-center justify-between font-semibold">You have ${t.pending_meetups} sale${t.pending_meetups > 1 ? 's' : ''} waiting for a meetup. <span class="btn btn-sm">Open sales</span></a>` : ''}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
-      ${tiles.map(([k, v, bg, sub], i) => `
-        <div class="panel ${bg} p-5 ${i % 2 ? 'rotate-[0.5deg]' : 'rotate-[-0.5deg]'}">
-          <div class="section-label text-ink/70">${k}</div>
-          <div class="font-display font-black text-4xl mt-2">${v}</div>
-          <div class="text-xs mt-1">${sub}</div>
+      ${tiles.map(([k, v, , sub]) => `
+        <div class="panel p-5">
+          <div class="text-sm text-muted">${k}</div>
+          <div class="text-2xl font-semibold mt-1">${v}</div>
+          <div class="text-xs text-muted mt-1">${sub}</div>
         </div>`).join('')}
     </div>
     <div class="mt-6 grid lg:grid-cols-[1.6fr_1fr] gap-6">
-      ${card(`<div class="flex items-center justify-between"><h2 class="text-2xl font-bold">Sales, last 6 months</h2><span class="chip">BDT</span></div><div class="mt-4 h-72"><canvas id="chart-monthly" aria-label="Monthly revenue chart"></canvas></div>`)}
-      ${card(`<h2 class="text-2xl font-bold">Revenue by type</h2><div class="mt-4 h-72 grid place-items-center">${s.by_category.length ? '<canvas id="chart-cat" aria-label="Revenue by category chart"></canvas>' : '<p class="text-muted text-sm">No sales yet.</p>'}</div>`)}
+      ${card(`<div class="flex items-center justify-between"><h2 class="text-lg font-semibold">Sales, last 6 months</h2><span class="chip">BDT</span></div><div class="mt-4 h-72"><canvas id="chart-monthly" aria-label="Monthly revenue chart"></canvas></div>`)}
+      ${card(`<h2 class="text-lg font-semibold">Revenue by type</h2><div class="mt-4 h-72 grid place-items-center">${s.by_category.length ? '<canvas id="chart-cat" aria-label="Revenue by category chart"></canvas>' : '<p class="text-muted text-sm">No sales yet.</p>'}</div>`)}
     </div>
     ${card(`
-      <h2 class="text-2xl font-bold">Your top listings</h2>
+      <h2 class="text-lg font-semibold">Your top listings</h2>
       <div class="overflow-x-auto mt-3">
         <table class="table"><thead><tr><th>Listing</th><th>Views</th><th>Sold</th><th class="text-right">Revenue</th></tr></thead>
-        <tbody>${s.top.map((l) => `<tr><td><a href="/listing.html?id=${l.id}" class="font-semibold hover:underline">${h(l.title)}</a></td><td class="font-mono">${l.views}</td><td class="font-mono">${l.sold}</td><td class="font-mono text-right">${money(l.revenue)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-muted">No listings yet. <a href="#listings" class="underline">Create one.</a></td></tr>'}</tbody></table>
+        <tbody>${s.top.map((l) => `<tr><td><a href="/listing.html?id=${l.id}" class="font-semibold hover:underline">${h(l.title)}</a></td><td class="">${l.views}</td><td class="">${l.sold}</td><td class="text-right">${money(l.revenue)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-muted">No listings yet. <a href="#listings" class="underline">Create one.</a></td></tr>'}</tbody></table>
       </div>`, 'mt-6')}`;
 
   if (!window.Chart) return;
-  Chart.defaults.font.family = '"IBM Plex Mono", monospace';
-  Chart.defaults.color = '#161616';
+  Chart.defaults.font.family = 'system-ui, sans-serif';
+  Chart.defaults.color = '#6B7280';
   const labels = s.monthly.map((m) => new Date(`${m.month}-01T00:00`).toLocaleDateString('en-US', { month: 'short' }));
   charts.push(new Chart(document.getElementById('chart-monthly'), {
     type: 'bar',
     data: {
       labels,
       datasets: [{
-        label: 'Revenue (৳)', data: s.monthly.map((m) => m.revenue), backgroundColor: '#FFD449',
-        borderColor: '#161616', borderWidth: 2, borderRadius: 6, borderSkipped: false,
+        label: 'Revenue (৳)', data: s.monthly.map((m) => m.revenue), backgroundColor: '#93C5FD',
+        borderRadius: 4, borderSkipped: false,
       }, {
         type: 'line', label: 'Items sold', data: s.monthly.map((m) => m.items), yAxisID: 'y2',
-        borderColor: '#1F5F4A', backgroundColor: '#1F5F4A', borderWidth: 3, pointRadius: 5, pointBorderColor: '#161616', pointBorderWidth: 2, tension: 0.3,
+        borderColor: '#1D4ED8', backgroundColor: '#1D4ED8', borderWidth: 2, pointRadius: 3, tension: 0.3,
       }],
     },
     options: {
       maintainAspectRatio: false,
       plugins: { legend: { labels: { boxWidth: 14 } } },
       scales: {
-        y: { beginAtZero: true, grid: { color: 'rgba(22,22,22,.1)' }, border: { color: '#161616', width: 2 } },
+        y: { beginAtZero: true, grid: { color: '#F3F4F6' }, border: { display: false } },
         y2: { beginAtZero: true, position: 'right', grid: { display: false }, ticks: { precision: 0 } },
-        x: { grid: { display: false }, border: { color: '#161616', width: 2 } },
+        x: { grid: { display: false }, border: { display: false } },
       },
     },
   }));
@@ -104,7 +113,7 @@ async function renderOverview() {
       type: 'doughnut',
       data: {
         labels: s.by_category.map((c) => CATEGORY[c.category].label),
-        datasets: [{ data: s.by_category.map((c) => c.revenue), backgroundColor: s.by_category.map((c) => CATEGORY[c.category].hex), borderColor: '#161616', borderWidth: 2 }],
+        datasets: [{ data: s.by_category.map((c) => c.revenue), backgroundColor: s.by_category.map((c) => CATEGORY[c.category].hex), borderColor: '#fff', borderWidth: 2 }],
       },
       options: { maintainAspectRatio: false, cutout: '58%', plugins: { legend: { position: 'bottom' } } },
     }));
@@ -115,23 +124,23 @@ async function renderOverview() {
 async function renderOrders() {
   const orders = await api('/orders/mine');
   if (!orders.length) {
-    panel.innerHTML = emptyBox('No orders yet', 'Notes you buy unlock here instantly.', '<a href="/catalog.html" class="btn btn-primary mt-5">Browse the board</a>');
+    panel.innerHTML = emptyBox('No orders yet', 'Things you buy will show up here.', '<a href="/catalog.html" class="btn btn-primary mt-5">Browse listings</a>');
     return;
   }
   panel.innerHTML = `<div class="space-y-6">${orders.map((o) => `
     <article class="panel overflow-hidden">
-      <header class="flex flex-wrap items-center gap-3 justify-between px-5 py-3 border-b-2 border-ink bg-card">
+      <header class="flex flex-wrap items-center gap-3 justify-between px-5 py-3 border-b border-gray-200 bg-white">
         <div class="flex items-center gap-3 flex-wrap">
-          <span class="font-display font-black text-xl">Order #${o.id}</span>
+          <span class="font-bold text-xl">Order #${o.id}</span>
           ${statusChip(o.status)}
-          <span class="font-mono text-xs text-muted">${fmtDate(o.created_at)} · ${h(o.payment_ref)}</span>
+          <span class="text-xs text-muted">${fmtDate(o.created_at)} · ${h(o.payment_ref)}</span>
         </div>
         <div class="flex items-center gap-3">
-          <span class="font-mono font-semibold">${money(o.total)}</span>
+          <span class="font-semibold">${money(o.total)}</span>
           <button class="btn btn-sm" data-invoice="${o.id}">${icon(ICONS.invoice, 'w-4 h-4')} Invoice</button>
         </div>
       </header>
-      <div class="divide-y-2 divide-ink/10">
+      <div class="divide-y-2 divide-gray-200">
         ${o.items.map((it) => orderItemRow(it)).join('')}
       </div>
     </article>`).join('')}</div>`;
@@ -177,20 +186,20 @@ function orderItemRow(it) {
   const canReview = ['unlocked', 'meetup_confirmed'].includes(it.status) && !it.my_rating;
   return `
     <div class="p-5 flex flex-col md:flex-row md:items-center gap-4">
-      <span class="w-12 h-12 shrink-0 rounded-lg border-2 border-ink grid place-items-center ${cat.bg}">${icon(cat.icon, 'w-6 h-6')}</span>
+      <span class="w-12 h-12 shrink-0 rounded-lg border border-gray-200 grid place-items-center ${cat.bg}">${icon(cat.icon, 'w-6 h-6')}</span>
       <div class="flex-1 min-w-0">
         <a href="/listing.html?id=${it.listing_id}" class="font-semibold hover:underline">${h(it.title_snapshot)}</a>
         <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
           ${statusChip(it.status)}
-          <span class="font-mono text-muted">${h(it.course_code)} · ${h(it.seller_name)} · ${money(it.price * it.qty)}${it.qty > 1 ? ` (×${it.qty})` : ''}</span>
-          ${it.dispute_status ? `<span class="chip bg-coral text-white">Dispute ${h(it.dispute_status)}</span>` : ''}
+          <span class="text-muted">${h(it.course_code)} · ${h(it.seller_name)} · ${money(it.price * it.qty)}${it.qty > 1 ? ` (×${it.qty})` : ''}</span>
+          ${it.dispute_status ? `<span class="chip bg-red-50 text-red-700 border-red-200">Dispute ${h(it.dispute_status)}</span>` : ''}
         </div>
-        ${it.meetup_location && it.status === 'awaiting_meetup' ? `<div class="mt-2 inline-flex items-center gap-2 text-sm bg-highlight/50 border-2 border-ink rounded-lg px-2.5 py-1">${icon(ICONS.pin, 'w-4 h-4')} ${h(it.meetup_location)} · ${fmtDateTime(it.meetup_time)}</div>` : ''}
+        ${it.meetup_location && it.status === 'awaiting_meetup' ? `<div class="mt-2 inline-flex items-center gap-2 text-sm bg-amber-50 border border-gray-200 rounded-lg px-2.5 py-1">${icon(ICONS.pin, 'w-4 h-4')} ${h(it.meetup_location)} · ${fmtDateTime(it.meetup_time)}</div>` : ''}
         ${it.my_rating ? `<div class="mt-1 text-xs">Your review: ${stars(it.my_rating, 'text-[13px]')}</div>` : ''}
       </div>
       <div class="flex flex-wrap items-center gap-2 md:justify-end">
         ${action}
-        ${canReview ? `<button class="btn btn-sm btn-yellow" data-review="${it.id}">${icon(ICONS.star, 'w-4 h-4')} Review</button>` : ''}
+        ${canReview ? `<button class="btn btn-sm btn-primary" data-review="${it.id}">${icon(ICONS.star, 'w-4 h-4')} Review</button>` : ''}
         <button class="btn btn-sm btn-ghost" data-chat="${it.seller_id}" data-listing="${it.listing_id}" title="Message seller">${icon(ICONS.chat, 'w-4 h-4')}</button>
         ${it.status !== 'cancelled' && !it.dispute_status ? `<button class="btn btn-sm btn-ghost text-muted" data-dispute="${it.id}" title="Open a dispute">${icon(ICONS.flag, 'w-4 h-4')}</button>` : ''}
       </div>
@@ -227,8 +236,8 @@ async function renderSales() {
   }
   panel.innerHTML = card(`
     <div class="flex items-center justify-between flex-wrap gap-3">
-      <h2 class="text-2xl font-bold">Items you sold</h2>
-      <span class="font-mono text-sm">${sales.filter((s) => s.status === 'awaiting_meetup').length} waiting for a meetup</span>
+      <h2 class="text-lg font-semibold">Items you sold</h2>
+      <span class="text-sm">${sales.filter((s) => s.status === 'awaiting_meetup').length} waiting for a meetup</span>
     </div>
     <div class="overflow-x-auto mt-4">
       <table class="table">
@@ -237,12 +246,12 @@ async function renderSales() {
           ${sales.map((s) => `
             <tr>
               <td><a href="/listing.html?id=${s.listing_id}" class="font-semibold hover:underline">${h(s.title_snapshot)}</a>
-                <div class="font-mono text-xs text-muted">#${s.order_id} · ${fmtDate(s.created_at)} · ${money(s.price * s.qty)}${s.qty > 1 ? ` ×${s.qty}` : ''}</div></td>
+                <div class="text-xs text-muted">#${s.order_id} · ${fmtDate(s.created_at)} · ${money(s.price * s.qty)}${s.qty > 1 ? ` ×${s.qty}` : ''}</div></td>
               <td>${h(s.buyer_name)}</td>
-              <td>${statusChip(s.status)}${s.dispute_status ? `<div class="mt-1"><span class="chip bg-coral text-white">Dispute ${h(s.dispute_status)}</span></div>` : ''}</td>
-              <td class="text-xs">${s.fulfillment === 'digital' ? '<span class="text-muted">Instant PDF</span>' : s.meetup_location ? `${h(s.meetup_location)}<br><span class="font-mono">${fmtDateTime(s.meetup_time)}</span>` : '<span class="text-coral font-semibold">Not set yet</span>'}</td>
+              <td>${statusChip(s.status)}${s.dispute_status ? `<div class="mt-1"><span class="chip bg-red-50 text-red-700 border-red-200">Dispute ${h(s.dispute_status)}</span></div>` : ''}</td>
+              <td class="text-xs">${s.fulfillment === 'digital' ? '<span class="text-muted">Instant PDF</span>' : s.meetup_location ? `${h(s.meetup_location)}<br><span class="">${fmtDateTime(s.meetup_time)}</span>` : '<span class="text-red-600 font-semibold">Not set yet</span>'}</td>
               <td class="text-right whitespace-nowrap">
-                ${s.status === 'awaiting_meetup' ? `<button class="btn btn-sm btn-yellow" data-meetup="${s.id}">${icon(ICONS.pin, 'w-4 h-4')} ${s.meetup_location ? 'Change' : 'Set'} meetup</button>
+                ${s.status === 'awaiting_meetup' ? `<button class="btn btn-sm btn-primary" data-meetup="${s.id}">${icon(ICONS.pin, 'w-4 h-4')} ${s.meetup_location ? 'Change' : 'Set'} meetup</button>
                   <button class="btn btn-sm btn-ghost" data-cancel-item="${s.id}">Cancel</button>` : ''}
                 <button class="btn btn-sm btn-ghost" data-chat="${s.buyer_id}" data-listing="${s.listing_id}" title="Message buyer">${icon(ICONS.chat, 'w-4 h-4')}</button>
               </td>
@@ -291,24 +300,24 @@ async function renderListings() {
   panel.innerHTML = `
     <div class="flex items-center justify-between mb-5">
       <p class="text-muted text-sm">New listings and edits wait for admin approval before going live.</p>
-      <button class="btn btn-yellow" id="new-listing">${icon(ICONS.plus, 'w-4 h-4')} New listing</button>
+      <button class="btn btn-primary" id="new-listing">${icon(ICONS.plus, 'w-4 h-4')} New listing</button>
     </div>
     ${mine.length ? `<div class="grid md:grid-cols-2 gap-5">${mine.map((l) => `
       <article class="panel p-4 flex gap-4">
-        <a href="/listing.html?id=${l.id}" class="w-24 h-24 shrink-0 rounded-lg border-2 border-ink overflow-hidden grid place-items-center ${CATEGORY[l.category].bg} ${CATEGORY[l.category].pattern}">
-          ${l.image_path ? `<img src="/media/${h(l.image_path)}" alt="" class="w-full h-full object-cover">` : `<span class="font-display font-black text-lg text-center px-1 leading-tight">${h(l.course_code)}</span>`}
+        <a href="/listing.html?id=${l.id}" class="w-24 h-24 shrink-0 rounded-lg border border-gray-200 overflow-hidden grid place-items-center ${CATEGORY[l.category].bg} ${CATEGORY[l.category].pattern}">
+          ${l.image_path ? `<img src="/media/${h(l.image_path)}" alt="" class="w-full h-full object-cover">` : `<span class="font-bold text-lg text-center px-1 leading-tight">${h(l.course_code)}</span>`}
         </a>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">${statusChip(l.status)}<span class="code-stamp">${h(l.course_code)}</span></div>
           <a href="/listing.html?id=${l.id}" class="block font-semibold mt-1.5 hover:underline line-clamp-2">${h(l.title)}</a>
-          <div class="font-mono text-xs text-muted mt-1">${money(l.price)} · ${l.category === 'notes' ? `${l.page_count || '?'} pages` : `stock ${l.stock}`} · ${l.sold} sold · ${l.views} views</div>
-          ${l.admin_note && ['rejected', 'flagged'].includes(l.status) ? `<div class="mt-2 text-xs bg-coral/15 border-2 border-coral rounded-lg px-2 py-1"><b>Admin:</b> ${h(l.admin_note)}</div>` : ''}
+          <div class="text-xs text-muted mt-1">${money(l.price)} · ${l.category === 'notes' ? `${l.page_count || '?'} pages` : `stock ${l.stock}`} · ${l.sold} sold · ${l.views} views</div>
+          ${l.admin_note && ['rejected', 'flagged'].includes(l.status) ? `<div class="mt-2 text-xs bg-red-50 border border-red-200 rounded-lg px-2 py-1"><b>Admin:</b> ${h(l.admin_note)}</div>` : ''}
           <div class="mt-3 flex gap-2">
             <button class="btn btn-sm" data-edit="${l.id}">Edit</button>
-            <button class="btn btn-sm btn-ghost text-coral" data-delete="${l.id}">Remove</button>
+            <button class="btn btn-sm btn-ghost text-red-600" data-delete="${l.id}">Remove</button>
           </div>
         </div>
-      </article>`).join('')}</div>` : emptyBox('Nothing listed yet', 'Upload notes once and sell them all semester, or clear out last term’s books.')}`;
+      </article>`).join('')}</div>` : emptyBox('Nothing listed yet', 'Click "New listing" to sell notes, books or lab hardware.')}`;
 
   document.getElementById('new-listing').addEventListener('click', () => listingForm());
   panel.onclick = async (e) => {
@@ -330,7 +339,7 @@ function listingForm(l = null) {
       <fieldset><legend class="label">What are you selling?</legend>
         <div class="grid grid-cols-3 gap-2">
           ${Object.entries(CATEGORY).map(([k, c], i) => `
-            <label class="border-2 border-ink rounded-lg p-3 text-center cursor-pointer text-sm font-semibold ${PICK_BG[k]} has-[:checked]:shadow-hard-sm">
+            <label class="border border-gray-200 rounded-lg p-3 text-center cursor-pointer text-sm font-semibold ${PICK_BG[k]} has-[:checked]:shadow-sm">
               <input type="radio" name="category" value="${k}" class="sr-only" ${i === 0 ? 'checked' : ''}>
               <span class="flex justify-center mb-1">${icon(c.icon, 'w-6 h-6')}</span>${c.short}</label>`).join('')}
         </div></fieldset>`}
@@ -395,39 +404,39 @@ async function renderTutoring() {
     <div class="grid lg:grid-cols-[1.4fr_1fr] gap-6 items-start">
       <div>
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-2xl font-bold">Your tutoring calendar</h2>
-          <button class="btn btn-yellow btn-sm" id="add-slot">${icon(ICONS.plus, 'w-4 h-4')} Add slot</button>
+          <h2 class="text-lg font-semibold">Your tutoring calendar</h2>
+          <button class="btn btn-primary btn-sm" id="add-slot">${icon(ICONS.plus, 'w-4 h-4')} Add slot</button>
         </div>
         <div id="tutor-cal"></div>
-        <div class="flex flex-wrap gap-3 mt-3 text-xs font-mono">
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-mint border border-ink rounded-sm"></span>Open</span>
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-highlight border border-ink rounded-sm"></span>Requested</span>
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-sky border border-ink rounded-sm"></span>Confirmed</span>
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-ink border border-ink rounded-sm"></span>Past / done</span>
+        <div class="flex flex-wrap gap-3 mt-3 text-xs">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-green-100 border border-gray-200 rounded-sm"></span>Open</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-amber-100 border border-gray-200 rounded-sm"></span>Requested</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-blue-100 border border-gray-200 rounded-sm"></span>Confirmed</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-gray-200 rounded-sm"></span>Past / done</span>
         </div>
         <div id="day-detail" class="mt-5"></div>
       </div>
       <div class="space-y-6">
-        ${card(`<h2 class="text-xl font-bold">Requests <span class="font-mono text-sm">(${requests.length})</span></h2>
+        ${card(`<h2 class="text-xl font-bold">Requests <span class="text-sm">(${requests.length})</span></h2>
           <div class="mt-3 space-y-3">${requests.map((b) => `
-            <div class="border-2 border-ink rounded-xl p-3 bg-highlight/30">
+            <div class="border border-gray-200 rounded-xl p-3 bg-amber-50">
               <div class="font-semibold">${h(b.student_name)} · <span class="code-stamp">${h(b.slot.course_code)}</span></div>
-              <div class="font-mono text-xs mt-1">${fmtDateTime(b.slot.start_time)}</div>
+              <div class="text-xs mt-1">${fmtDateTime(b.slot.start_time)}</div>
               ${b.note ? `<p class="text-sm mt-1 italic">“${h(b.note)}”</p>` : ''}
               <div class="mt-2 flex gap-2"><button class="btn btn-sm btn-primary" data-act="confirm" data-b="${b.id}">Confirm</button><button class="btn btn-sm" data-act="decline" data-b="${b.id}">Decline</button></div>
             </div>`).join('') || '<p class="text-sm text-muted">No pending requests.</p>'}</div>`)}
         ${card(`<h2 class="text-xl font-bold">Confirmed sessions</h2>
           <div class="mt-3 space-y-3">${confirmed.map((b) => `
-            <div class="border-2 border-ink rounded-xl p-3">
+            <div class="border border-gray-200 rounded-xl p-3">
               <div class="font-semibold">${h(b.student_name)} · <span class="code-stamp">${h(b.slot.course_code)}</span></div>
-              <div class="font-mono text-xs mt-1">${fmtDateTime(b.slot.start_time)} · ${h(b.slot.location)}</div>
+              <div class="text-xs mt-1">${fmtDateTime(b.slot.start_time)} · ${h(b.slot.location)}</div>
               <div class="mt-2 flex gap-2">
                 ${toDate(b.slot.start_time) <= new Date() ? `<button class="btn btn-sm btn-primary" data-act="complete" data-b="${b.id}">Mark complete</button>` : '<span class="text-xs text-muted">Mark complete after it starts</span>'}
                 <button class="btn btn-sm btn-ghost" data-chat="${b.student_id}">${icon(ICONS.chat, 'w-4 h-4')}</button>
               </div>
             </div>`).join('') || '<p class="text-sm text-muted">None right now.</p>'}</div>`)}
         ${card(`<h2 class="text-xl font-bold">What students said</h2>
-          <div class="mt-3 space-y-3">${reviews.map((r) => `<div class="border-b border-ink/15 pb-3 last:border-0">${stars(r.rating, 'text-[13px]')} <span class="code-stamp ml-1">${h(r.course_code)}</span>${r.comment ? `<p class="text-sm mt-1">${h(r.comment)}</p>` : ''}<div class="font-mono text-[11px] text-muted mt-1">${h(r.student)} · ${timeAgo(r.rated_at)}</div></div>`).join('') || '<p class="text-sm text-muted">Ratings appear after completed sessions.</p>'}</div>`)}
+          <div class="mt-3 space-y-3">${reviews.map((r) => `<div class="border-b border-gray-200 pb-3 last:border-0">${stars(r.rating, 'text-[13px]')} <span class="code-stamp ml-1">${h(r.course_code)}</span>${r.comment ? `<p class="text-sm mt-1">${h(r.comment)}</p>` : ''}<div class="text-[11px] text-muted mt-1">${h(r.student)} · ${timeAgo(r.rated_at)}</div></div>`).join('') || '<p class="text-sm text-muted">Ratings appear after completed sessions.</p>'}</div>`)}
       </div>
     </div>`;
 
@@ -437,9 +446,9 @@ async function renderTutoring() {
       <h3 class="font-sans font-bold mb-2">${fmtDate(`${key} 00:00:00`)}</h3>
       ${list.map((s) => `
         <div class="panel-flat p-3 mb-2 flex items-center justify-between gap-3">
-          <div><span class="code-stamp">${h(s.course_code)}</span> <span class="font-mono text-sm ml-1">${fmtDateTime(s.start_time)}</span> ${statusChip(s.status)}
+          <div><span class="code-stamp">${h(s.course_code)}</span> <span class="text-sm ml-1">${fmtDateTime(s.start_time)}</span> ${statusChip(s.status)}
             <div class="text-xs text-muted mt-1">${h(s.location)} · ${money(s.rate)}/hr${(s.bookings || []).length ? ` · ${s.bookings.map((b) => `${h(b.student_name)} (${b.status})`).join(', ')}` : ''}</div></div>
-          ${toDate(s.start_time) > new Date() ? `<button class="btn btn-sm btn-ghost text-coral" data-cancel-slot="${s.id}">Cancel</button>` : ''}
+          ${toDate(s.start_time) > new Date() ? `<button class="btn btn-sm btn-ghost text-red-600" data-cancel-slot="${s.id}">Cancel</button>` : ''}
         </div>`).join('') || `<p class="text-sm text-muted">No slots this day. <button class="underline font-semibold" data-add-on="${key}">Add one</button></p>`}` : '';
   };
   createCalendar(document.getElementById('tutor-cal'), {
@@ -510,25 +519,25 @@ function slotForm(dayKey) {
 async function renderBookings() {
   const list = await api('/tutoring/bookings');
   if (!list.length) {
-    panel.innerHTML = emptyBox('No sessions booked', 'Find a senior who aced the course and book an hour.', '<a href="/tutors.html" class="btn btn-primary mt-5">Find a tutor</a>');
+    panel.innerHTML = emptyBox('No sessions booked', 'You have not booked any tutoring sessions yet.', '<a href="/tutors.html" class="btn btn-primary mt-5">Find a tutor</a>');
     return;
   }
   panel.innerHTML = `<div class="grid md:grid-cols-2 gap-5">${list.map((b) => {
     const d = toDate(b.start_time);
     return `
     <article class="ticket">
-      <div class="ticket-stub py-4 ${b.mode === 'online' ? 'bg-sky' : 'bg-mint'} rounded-l-[12px]">
-        <span class="font-mono text-[10px] uppercase">${d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-        <span class="font-display font-black text-3xl leading-none">${d.getDate()}</span>
-        <span class="font-mono text-[10px] uppercase">${d.toLocaleDateString('en-US', { month: 'short' })}</span>
+      <div class="ticket-stub py-4 ${b.mode === 'online' ? 'bg-blue-100' : 'bg-green-100'} rounded-l-[12px]">
+        <span class="text-[10px]">${d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+        <span class="text-xl font-semibold leading-none">${d.getDate()}</span>
+        <span class="text-[10px]">${d.toLocaleDateString('en-US', { month: 'short' })}</span>
       </div>
       <div class="p-4 flex-1">
         <div class="flex items-center gap-2 flex-wrap"><span class="code-stamp">${h(b.course_code)}</span>${statusChip(b.status)}</div>
         <div class="font-semibold mt-2">${h(b.course_title)} with <a class="underline" href="/user.html?id=${b.tutor_id}">${h(b.tutor_name)}</a></div>
-        <div class="font-mono text-xs mt-1">${fmtDateTime(b.start_time)} · ${h(b.location)} · ${money(b.rate)}/hr</div>
+        <div class="text-xs mt-1">${fmtDateTime(b.start_time)} · ${h(b.location)} · ${money(b.rate)}/hr</div>
         ${b.tutor_rating ? `<div class="mt-2 text-sm">You rated ${stars(b.tutor_rating, 'text-[13px]')}</div>` : ''}
         <div class="mt-3 flex gap-2 flex-wrap">
-          ${b.status === 'completed' && !b.tutor_rating ? `<button class="btn btn-sm btn-yellow" data-rate="${b.id}">${icon(ICONS.star, 'w-4 h-4')} Rate tutor</button>` : ''}
+          ${b.status === 'completed' && !b.tutor_rating ? `<button class="btn btn-sm btn-primary" data-rate="${b.id}">${icon(ICONS.star, 'w-4 h-4')} Rate tutor</button>` : ''}
           ${['requested', 'confirmed'].includes(b.status) && d > new Date() ? `<button class="btn btn-sm btn-ghost" data-cancel="${b.id}">Cancel</button>` : ''}
           <button class="btn btn-sm btn-ghost" data-chat="${b.tutor_id}">${icon(ICONS.chat, 'w-4 h-4')} Message</button>
         </div>
@@ -576,13 +585,13 @@ async function renderWishlist() {
     <p class="text-sm text-muted mb-4">You get a notification when a seller drops the price of anything here.</p>
     <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">${list.map((l) => `
       <article class="panel p-4 flex gap-3 items-center">
-        <span class="w-14 h-14 shrink-0 rounded-lg border-2 border-ink grid place-items-center ${CATEGORY[l.category].bg}">${icon(CATEGORY[l.category].icon, 'w-6 h-6')}</span>
+        <span class="w-14 h-14 shrink-0 rounded-lg border border-gray-200 grid place-items-center ${CATEGORY[l.category].bg}">${icon(CATEGORY[l.category].icon, 'w-6 h-6')}</span>
         <div class="flex-1 min-w-0">
           <a href="/listing.html?id=${l.id}" class="font-semibold hover:underline line-clamp-1">${h(l.title)}</a>
-          <div class="font-mono text-xs text-muted">${h(l.course_code)} · ${h(l.seller_name)}</div>
-          <div class="mt-1 flex items-center gap-2"><span class="font-mono font-semibold">${money(l.price)}</span>${l.status !== 'approved' ? statusChip(l.status) : ''}</div>
+          <div class="text-xs text-muted">${h(l.course_code)} · ${h(l.seller_name)}</div>
+          <div class="mt-1 flex items-center gap-2"><span class="font-semibold">${money(l.price)}</span>${l.status !== 'approved' ? statusChip(l.status) : ''}</div>
         </div>
-        <button class="icon-btn w-9 h-9 text-coral" data-unwish="${l.id}" aria-label="Remove from wishlist">${icon(ICONS.heart, 'w-4 h-4 fill-current')}</button>
+        <button class="icon-btn w-9 h-9 text-red-600" data-unwish="${l.id}" aria-label="Remove from wishlist">${icon(ICONS.heart, 'w-4 h-4 fill-current')}</button>
       </article>`).join('')}</div>`
     : emptyBox('Your wishlist is empty', 'Tap the heart on any listing to save it here.', '<a href="/catalog.html" class="btn mt-5">Browse</a>');
   panel.onclick = async (e) => {
@@ -599,21 +608,106 @@ async function renderReports() {
   const list = await api('/reports/mine');
   const reasonLabel = (r) => r.replace(/_/g, ' ');
   panel.innerHTML = list.length ? card(`
-    <h2 class="text-2xl font-bold">Reports and disputes</h2>
+    <h2 class="text-lg font-semibold">Reports and disputes</h2>
     <p class="text-sm text-muted mt-1">Reports you sent, and disputes opened on your sales.</p>
     <div class="mt-5 space-y-4">${list.map((r) => `
-      <div class="border-2 border-ink rounded-xl p-4 ${r.status === 'open' ? 'bg-highlight/20' : ''}">
+      <div class="border border-gray-200 rounded-xl p-4 ${r.status === 'open' ? 'bg-amber-50' : ''}">
         <div class="flex flex-wrap items-center gap-2">
           ${statusChip(r.status)}
           <span class="chip">${r.target_type === 'order_item' ? 'Order dispute' : `${r.target_type} report`}</span>
           <span class="font-semibold">${h(r.target_label || 'Removed item')}</span>
-          <span class="ml-auto font-mono text-xs text-muted">${timeAgo(r.created_at)}</span>
+          <span class="ml-auto text-xs text-muted">${timeAgo(r.created_at)}</span>
         </div>
         <p class="text-sm mt-2"><b class="capitalize">${h(reasonLabel(r.reason))}:</b> ${h(r.details)}</p>
         ${r.reporter_id !== user.id ? `<p class="text-xs text-muted mt-1">Opened by ${h(r.reporter_name)} on your sale.</p>` : ''}
-        ${r.admin_response ? `<div class="mt-3 text-sm bg-card border-2 border-ink rounded-lg px-3 py-2"><span class="font-mono text-xs font-bold">ADMIN</span> ${h(r.admin_response)}</div>` : ''}
+        ${r.admin_response ? `<div class="mt-3 text-sm bg-white border border-gray-200 rounded-lg px-3 py-2"><span class="text-xs font-bold">ADMIN</span> ${h(r.admin_response)}</div>` : ''}
       </div>`).join('')}</div>`)
     : emptyBox('No reports', 'If something goes wrong with a listing, user or order, you can report it from that page.');
+}
+
+// ================================================================== seller
+const SELL_LABEL = { notes: 'Digital notes', textbook: 'Textbooks', hardware: 'Lab hardware', tutoring: 'Peer tutoring' };
+const termsList = (terms) => `
+  <ol class="space-y-3 text-sm list-decimal pl-5">
+    ${terms.map((t) => `<li><b>${h(t.title)}.</b> ${h(t.text)}</li>`).join('')}
+  </ol>`;
+
+async function renderSeller() {
+  const [{ seller_status: status, application: app }, { version, terms, can_sell: canSell, review_consent: consentText }, me] = await Promise.all([
+    api('/seller/application'), api('/seller/terms'), api('/auth/me'),
+  ]);
+  const signed = app ? `<p class="text-sm text-muted mt-1">Signed by ${h(app.signature_name)} on ${fmtDate(app.created_at)} (agreement ${h(app.terms_version)}).</p>` : '';
+
+  if (status === 'approved') {
+    panel.innerHTML = card(`
+      <h2 class="text-lg font-semibold">You are a seller</h2>${signed}
+      <div class="mt-4 flex flex-wrap gap-2">
+        <a href="#listings" class="btn btn-primary">My listings</a><a href="#tutoring" class="btn">Tutoring</a>
+      </div>
+      <details class="mt-6"><summary class="cursor-pointer text-sm font-medium text-brand">Read the agreement you signed</summary><div class="mt-4">${termsList(terms)}</div></details>`);
+    return;
+  }
+  if (status === 'pending') {
+    panel.innerHTML = card(`
+      <h2 class="text-lg font-semibold">Seller request sent</h2>
+      <div class="mt-4 panel-flat bg-amber-50 border-amber-200 p-4 text-sm">An admin is reviewing your request. You will get a notification when it is approved. Until then you can keep buying as usual.</div>${signed}
+      <dl class="mt-4 text-sm grid sm:grid-cols-[140px_1fr] gap-x-4 gap-y-2">
+        <dt class="text-muted">Wants to sell</dt><dd>${app.sells.split(',').map((x) => SELL_LABEL[x] || x).join(', ')}</dd>
+        <dt class="text-muted">Phone</dt><dd>${h(app.phone)}</dd>
+        ${app.about ? `<dt class="text-muted">About</dt><dd>${h(app.about)}</dd>` : ''}
+      </dl>`);
+    return;
+  }
+  if (status === 'revoked') {
+    panel.innerHTML = card(`
+      <h2 class="text-lg font-semibold">Selling rights removed</h2>
+      <div class="mt-4 panel-flat bg-red-50 border-red-200 p-4 text-sm">The admin removed your selling rights${app?.admin_note ? `: ${h(app.admin_note)}` : '.'} You can still buy. Contact the admin if you think this is a mistake.</div>`);
+    return;
+  }
+
+  // none or rejected: show the agreement form
+  panel.innerHTML = card(`
+    <h2 class="text-lg font-semibold">Become a seller</h2>
+    <p class="text-sm text-muted mt-1">Sell your notes, textbooks or lab hardware, or offer paid tutoring. Read and sign the agreement below. An admin reviews every request before you can start selling.</p>
+    ${status === 'rejected' ? `<div class="mt-4 panel-flat bg-red-50 border-red-200 p-4 text-sm"><b>Your last request was not approved.</b>${app?.admin_note ? ` Reason: ${h(app.admin_note)}` : ''} You can update it and apply again.</div>` : ''}
+    <form id="seller-form" class="mt-6 space-y-6">
+      <fieldset>
+        <legend class="label">What do you want to sell or offer?</legend>
+        <div class="flex flex-wrap gap-2">
+          ${canSell.map((c) => `<label class="chip py-1.5 px-3 cursor-pointer has-[:checked]:border-brand has-[:checked]:bg-brand-light"><input type="checkbox" name="sells" value="${c}" class="accent-blue-600"> ${SELL_LABEL[c] || c}</label>`).join('')}
+        </div>
+      </fieldset>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div><label class="label" for="sa-phone">Phone number</label><input id="sa-phone" name="phone" class="input" required minlength="11" value="${h(me.phone || '')}" placeholder="01XXXXXXXXX"><p class="help">Shared with buyers after they order, for meetups.</p></div>
+        <div><label class="label" for="sa-about">About what you will sell (optional)</label><input id="sa-about" name="about" class="input" maxlength="500" placeholder="e.g. My CSE notes and old lab kits"></div>
+      </div>
+      <div>
+        <div class="label">EduMarket seller agreement (${h(version)})</div>
+        <div class="border border-gray-200 rounded-md p-4 max-h-80 overflow-y-auto bg-gray-50">
+          <p class="text-sm mb-3">As a seller on EduMarket, I agree that:</p>
+          ${termsList(terms)}
+        </div>
+      </div>
+      <div class="space-y-3">
+        <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="agree" class="mt-0.5 accent-blue-600" required> I have read the seller agreement and I agree to follow it.</label>
+        <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="review_consent" class="mt-0.5 accent-blue-600" required> ${h(consentText)}</label>
+      </div>
+      <div class="max-w-sm"><label class="label" for="sa-sign">Signature</label><input id="sa-sign" name="signature_name" class="input" required placeholder="${h(me.name)}" autocomplete="off"><p class="help">Type your full name as it appears on your account: ${h(me.name)}</p></div>
+      <button class="btn btn-primary">Sign and send to admin</button>
+    </form>`);
+
+  document.getElementById('seller-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const sells = [...form.querySelectorAll('[name="sells"]:checked')].map((x) => x.value);
+    if (!sells.length) { toast('Choose at least one thing you want to sell or offer.', 'error'); return; }
+    try {
+      await api('/seller/apply', { method: 'POST', body: { sells, phone: form.phone.value, about: form.about.value, agree: form.agree.checked, review_consent: form.review_consent.checked, signature_name: form.signature_name.value } });
+      setSession(getToken(), { ...getUser(), seller_status: 'pending' });
+      toast('Request sent. An admin will review it.');
+      setTimeout(() => location.reload(), 900);
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 // ================================================================= profile
@@ -621,20 +715,20 @@ async function renderProfile() {
   const me = await api('/auth/me');
   setSession(getToken(), { ...getUser(), ...me });
   const idBox = {
-    verified: '<div class="panel-flat bg-mint p-4"><span class="verified-stamp bg-card">✓ ID verified</span><p class="text-sm mt-2">Buyers see the verified badge on your listings and tutoring slots.</p></div>',
-    pending: '<div class="panel-flat bg-highlight p-4 font-semibold">Your ID is waiting for an admin to check it.</div>',
-    rejected: '<div class="panel-flat bg-coral/20 p-4"><b>Your ID was not verified.</b> Upload a clearer photo below.</div>',
-    unverified: '<div class="panel-flat p-4">Upload your student ID card to get the verified badge.</div>',
+    verified: '<div class="panel-flat bg-green-50 border-green-200 p-4"><span class="verified-stamp">✓ ID verified</span><p class="text-sm mt-2">You can buy, sell, book tutors and send messages.</p></div>',
+    pending: '<div class="panel-flat bg-amber-50 border-amber-200 p-4"><b>Waiting for admin approval.</b><p class="text-sm mt-1">You can browse listings, but buying, selling, tutoring and messages unlock after an admin verifies your ID. You will get a notification.</p></div>',
+    rejected: '<div class="panel-flat bg-red-50 border-red-200 p-4"><b>Your ID was not approved.</b><p class="text-sm mt-1">Upload a clear photo of your student ID card below and an admin will check it again.</p></div>',
+    unverified: '<div class="panel-flat p-4"><b>Upload your student ID card.</b><p class="text-sm mt-1">An admin has to verify it before you can buy, sell or tutor.</p></div>',
   }[me.id_status];
   panel.innerHTML = `
     <div class="grid lg:grid-cols-2 gap-6 items-start">
       ${card(`
-        <h2 class="text-2xl font-bold">Your profile</h2>
+        <h2 class="text-lg font-semibold">Your profile</h2>
         <form id="profile-form" class="mt-5 space-y-4">
           <div><label class="label" for="pf-name">Name</label><input id="pf-name" name="name" class="input" required value="${h(me.name)}"></div>
           <div class="grid grid-cols-2 gap-3">
-            <div><span class="label">Email</span><div class="input bg-paper/60">${h(me.email)}</div></div>
-            <div><span class="label">Student ID</span><div class="input bg-paper/60 font-mono">${h(me.student_id || '-')}</div></div>
+            <div><span class="label">Email</span><div class="input bg-gray-50/60">${h(me.email)}</div></div>
+            <div><span class="label">Student ID</span><div class="input bg-gray-50/60">${h(me.student_id || '-')}</div></div>
           </div>
           <div><label class="label" for="pf-phone">Phone (shown to people you trade with)</label><input id="pf-phone" name="phone" class="input" value="${h(me.phone || '')}"></div>
           <div><label class="label" for="pf-bio">Bio</label><textarea id="pf-bio" name="bio" rows="3" class="input" maxlength="300">${h(me.bio || '')}</textarea></div>
@@ -642,15 +736,15 @@ async function renderProfile() {
         </form>`)}
       <div class="space-y-6">
         ${card(`
-          <h2 class="text-2xl font-bold">Student ID verification</h2>
+          <h2 class="text-lg font-semibold">Student ID verification</h2>
           <div class="mt-4">${idBox}</div>
           ${me.id_status !== 'verified' ? `
           <form id="id-form" class="mt-4 flex gap-2 items-center">
             <input name="id_card" type="file" accept="image/jpeg,image/png,image/webp" class="input py-2" required aria-label="Student ID image">
-            <button class="btn btn-yellow">Upload</button>
+            <button class="btn btn-primary">Upload</button>
           </form>` : ''}`)}
         ${card(`
-          <h2 class="text-2xl font-bold">Change password</h2>
+          <h2 class="text-lg font-semibold">Change password</h2>
           <form id="pw-form" class="mt-4 space-y-3">
             <input name="current" type="password" class="input" placeholder="Current password" required autocomplete="current-password" aria-label="Current password">
             <input name="next" type="password" class="input" placeholder="New password (6+ characters)" required minlength="6" autocomplete="new-password" aria-label="New password">
@@ -673,6 +767,8 @@ async function renderProfile() {
     try {
       await api('/auth/id-card', { method: 'POST', form: new FormData(e.target) });
       toast('Uploaded. An admin will verify it.');
+      setSession(getToken(), { ...getUser(), id_status: 'pending' });
+      renderLayout('dashboard'); // update the notice under the header
       route();
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -689,12 +785,36 @@ async function renderProfile() {
 // ------------------------------------------------------------------ start
 courses = await api('/courses');
 const me = await api('/auth/me').catch(() => null);
-if (me && me.id_status !== 'verified') {
-  document.getElementById('id-banner').innerHTML = `
-    <a href="#profile" class="mt-6 panel-flat border-dashed bg-card p-3 flex items-center gap-3 text-sm">
-      <span class="verified-stamp">✓ ID</span>
-      ${me.id_status === 'pending' ? 'Your student ID is being checked by an admin.' : 'Verify your student ID to get the trust badge on your listings.'}
-      <span class="ml-auto font-semibold underline">${me.id_status === 'pending' ? 'View' : 'Verify now'}</span>
-    </a>`;
+if (me) {
+  setSession(getToken(), { ...getUser(), ...me });
+  locked = needsVerification(me);
+  seller = isSeller(me);
+}
+const sellerTab = document.querySelector('[data-tab="seller"]');
+if (seller) {
+  sellerTab.textContent = 'Seller agreement';
+} else {
+  document.getElementById('dash-sub').textContent = 'Buyer account';
+  document.querySelectorAll('[data-quick]').forEach((b) => b.remove());
+  document.querySelectorAll('[data-tab]').forEach((t) => { if (SELLER_TABS.includes(t.dataset.tab)) t.remove(); });
+  if (!locked) {
+    const prompt = {
+      none: ['Do you want to be a seller?', 'Sell your notes, textbooks or lab hardware, or offer paid tutoring. Sign the seller agreement and an admin will review it.', 'Become a seller'],
+      pending: ['Seller request sent', 'An admin is reviewing your seller agreement. You will get a notification when it is approved.', 'View request'],
+      rejected: ['Seller request not approved', 'See the admin\'s reason, update your request and apply again.', 'View details'],
+    }[me?.seller_status];
+    if (prompt) {
+      document.getElementById('seller-prompt').innerHTML = `
+        <div class="mt-6 panel p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <div><div class="font-semibold">${prompt[0]}</div><p class="text-sm text-muted mt-0.5">${prompt[1]}</p></div>
+          <a href="#seller" class="btn ${me.seller_status === 'none' ? 'btn-primary' : ''} shrink-0">${prompt[2]}</a>
+        </div>`;
+    }
+  }
+}
+if (locked) {
+  document.getElementById('dash-sub').textContent = 'Account not verified yet';
+  document.querySelectorAll('[data-quick]').forEach((b) => b.remove());
+  document.querySelectorAll('[data-tab]').forEach((t) => { if (t.dataset.tab !== 'profile') t.remove(); });
 }
 route();

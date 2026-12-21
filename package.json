@@ -10,6 +10,7 @@
     "build:css": "tailwindcss -i ./src/input.css -o ./public/css/app.css --minify",
     "watch:css": "tailwindcss -i ./src/input.css -o ./public/css/app.css --watch",
     "db:setup": "node scripts/db-setup.js",
+    "db:setup:prod": "node --env-file=.env.production scripts/db-setup.js --yes",
     "test:e2e": "node scripts/e2e-test.js"
   },
   "keywords": [

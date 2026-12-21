@@ -11,12 +11,12 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, skipSucces
 
 const publicUser = (u) => ({
   id: u.id, name: u.name, email: u.email, role: u.role, department: u.department,
-  student_id: u.student_id, phone: u.phone, bio: u.bio, id_status: u.id_status, status: u.status, created_at: u.created_at,
+  student_id: u.student_id, phone: u.phone, bio: u.bio, id_status: u.id_status, seller_status: u.seller_status, status: u.status, created_at: u.created_at,
 });
 
 router.get('/departments', (req, res) => res.json(DEPARTMENTS));
 
-// POST /api/auth/register  (multipart: optional id_card image)
+// POST /api/auth/register  (multipart: id_card image is required)
 router.post('/register', loginLimiter, upload.single('id_card'), async (req, res) => {
   try {
     const name = str(req.body.name, { name: 'Name', min: 2, max: 100 });
@@ -26,15 +26,16 @@ router.post('/register', loginLimiter, upload.single('id_card'), async (req, res
     if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) fail(400, 'Password needs at least one letter and one number.');
     const studentId = str(req.body.student_id, { name: 'Student ID', min: 5, max: 30 });
     const department = oneOf(req.body.department, DEPARTMENTS, 'Department');
+    if (!req.file) fail(400, 'Upload a photo of your student ID card. An admin verifies it before you can buy or sell.');
 
     const [dupe] = await db.query('SELECT email, student_id FROM users WHERE email = ? OR student_id = ?', [email, studentId]);
     if (dupe.length) fail(409, dupe[0].email === email ? 'That email is already registered.' : 'That student ID is already registered.');
 
     const hash = await bcrypt.hash(password, 10);
-    const idCard = req.file ? rel(req.file) : null;
+    const idCard = rel(req.file);
     const [r] = await db.query(
       'INSERT INTO users (name, email, password_hash, student_id, department, id_card_path, id_status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [name, email, hash, studentId, department, idCard, idCard ? 'pending' : 'unverified']
+      [name, email, hash, studentId, department, idCard, 'pending']
     );
     const [rows] = await db.query('SELECT * FROM users WHERE id = ?', [r.insertId]);
     res.status(201).json({ token: signToken(rows[0]), user: publicUser(rows[0]) });

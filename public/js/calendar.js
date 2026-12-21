@@ -26,16 +26,16 @@ export function createCalendar(container, { events = [], onDay, onEvent, selecte
       d.setDate(start.getDate() + i);
       cells.push(d);
     }
-    const tone = { mint: 'bg-mint', sky: 'bg-sky', highlight: 'bg-highlight', coral: 'bg-coral text-white', ink: 'bg-ink text-white' };
+    const tone = { mint: 'bg-green-100', sky: 'bg-blue-100', highlight: 'bg-amber-100', coral: 'bg-red-100 text-red-700', ink: 'bg-gray-200 text-gray-600' };
     container.innerHTML = `
       <div class="panel overflow-hidden">
-        <div class="flex items-center justify-between px-4 py-3 border-b-2 border-ink bg-card">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white">
           <button class="icon-btn w-9 h-9" data-nav="-1" aria-label="Previous month">‹</button>
-          <div class="font-display font-black text-2xl">${view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</div>
+          <div class="text-lg font-semibold">${view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</div>
           <button class="icon-btn w-9 h-9" data-nav="1" aria-label="Next month">›</button>
         </div>
-        <div class="grid grid-cols-7 border-b-2 border-ink bg-ink text-paper">
-          ${DAYS.map((d) => `<div class="py-1.5 text-center font-mono text-[11px] uppercase tracking-widest">${d}</div>`).join('')}
+        <div class="grid grid-cols-7 border-b border-gray-200 bg-gray-50 text-muted">
+          ${DAYS.map((d) => `<div class="py-1.5 text-center text-[11px]">${d}</div>`).join('')}
         </div>
         <div class="grid grid-cols-7 [&>*:nth-child(7n)]:border-r-0">
           ${cells.map((d) => {
@@ -43,11 +43,11 @@ export function createCalendar(container, { events = [], onDay, onEvent, selecte
             const inMonth = d.getMonth() === view.getMonth();
             const isSel = sel === dayKey(d);
             return `
-              <button type="button" class="cal-cell text-left flex flex-col gap-1 ${inMonth ? 'bg-card' : 'bg-paper/60 text-muted'} ${isSel ? 'outline outline-[3px] -outline-offset-[3px] outline-chalk' : ''} hover:bg-highlight/20" data-day="${dayKey(d)}">
-                <span class="font-mono text-[11px] ${sameDay(d, today) ? 'bg-coral text-white rounded px-1 font-bold' : ''}">${d.getDate()}</span>
+              <button type="button" class="cal-cell text-left flex flex-col gap-1 ${inMonth ? 'bg-white' : 'bg-gray-50/60 text-muted'} ${isSel ? 'outline outline-[3px] -outline-offset-[3px] outline-brand' : ''} hover:bg-amber-50" data-day="${dayKey(d)}">
+                <span class="text-[11px] ${sameDay(d, today) ? 'bg-brand text-white rounded-full px-1.5 font-semibold' : ''}">${d.getDate()}</span>
                 ${dayEvents.slice(0, 3).map((e) => `
-                  <span class="block truncate rounded border-[1.5px] border-ink px-1 py-[1px] text-[10px] font-semibold ${tone[e.tone] || 'bg-card'}" data-event="${h(e.id)}" title="${h(e.label)}">${fmtTime(e.start).replace(':00', '')} ${h(e.label)}</span>`).join('')}
-                ${dayEvents.length > 3 ? `<span class="text-[10px] font-mono">+${dayEvents.length - 3} more</span>` : ''}
+                  <span class="block truncate rounded border-[1.5px] border-gray-200 px-1 py-[1px] text-[10px] font-semibold ${tone[e.tone] || 'bg-white'}" data-event="${h(e.id)}" title="${h(e.label)}">${fmtTime(e.start).replace(':00', '')} ${h(e.label)}</span>`).join('')}
+                ${dayEvents.length > 3 ? `<span class="text-[10px]">+${dayEvents.length - 3} more</span>` : ''}
               </button>`;
           }).join('')}
         </div>

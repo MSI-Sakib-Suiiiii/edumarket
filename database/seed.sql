@@ -12,7 +12,7 @@ INSERT INTO users (id, name, email, password_hash, student_id, department, phone
 (3, 'Nusrat Jahan',    'nusrat@edumarket.test', '$2b$10$R0kPxLEdsNZAL.judlw6POxKX6ln...WrDRuTMoa4Hw9GNLOzVT8C', '2024000000202', 'CSE', '01700000202', '2nd year CSE, always hunting for good notes.', 'student', 'seed/ids/sample-id.svg', 'verified', 'active', NOW() - INTERVAL 180 DAY),
 (4, 'Tanvir Hasan',    'tanvir@edumarket.test', '$2b$10$R0kPxLEdsNZAL.judlw6POxKX6ln...WrDRuTMoa4Hw9GNLOzVT8C', '2021000000303', 'CSE', '01700000303', 'Peer tutor for Algorithms, ML and Embedded. CGPA 3.9.', 'student', 'seed/ids/sample-id.svg', 'verified', 'active', NOW() - INTERVAL 185 DAY),
 (5, 'Mim Akter',       'mim@edumarket.test',    '$2b$10$R0kPxLEdsNZAL.judlw6POxKX6ln...WrDRuTMoa4Hw9GNLOzVT8C', '2025000000404', 'EEE', '01700000404', 'New here, EEE 1st year.', 'student', 'seed/ids/sample-id.svg', 'pending', 'active', NOW() - INTERVAL 40 DAY),
-(6, 'Farhan Kabir',    'farhan@edumarket.test', '$2b$10$R0kPxLEdsNZAL.judlw6POxKX6ln...WrDRuTMoa4Hw9GNLOzVT8C', '2023000000505', 'BBA', '01700000505', 'BBA 3rd year. Selling textbooks I no longer need.', 'student', NULL, 'unverified', 'active', NOW() - INTERVAL 150 DAY),
+(6, 'Farhan Kabir',    'farhan@edumarket.test', '$2b$10$R0kPxLEdsNZAL.judlw6POxKX6ln...WrDRuTMoa4Hw9GNLOzVT8C', '2023000000505', 'BBA', '01700000505', 'BBA 3rd year. Selling textbooks I no longer need.', 'student', 'seed/ids/sample-id.svg', 'verified', 'active', NOW() - INTERVAL 150 DAY),
 (7, 'Sadia Islam',     'sadia@edumarket.test',  '$2b$10$R0kPxLEdsNZAL.judlw6POxKX6ln...WrDRuTMoa4Hw9GNLOzVT8C', '2024000000606', 'CSE', '01700000606', NULL, 'student', 'seed/ids/sample-id.svg', 'verified', 'active', NOW() - INTERVAL 160 DAY);
 
 -- -------------------------------------------------------------- courses
@@ -53,9 +53,9 @@ INSERT INTO listings (id, seller_id, course_code, title, description, category, 
 (12, 2, 'EEE 101', 'Digital Multimeter DT-830B', 'Works perfectly, new battery installed. Probes included.', 'hardware', 'good', 450.00, 0, NULL, NULL, NULL, 'sold_out', NULL, 88, NOW() - INTERVAL 40 DAY),
 (13, 2, 'CSE 231', 'Breadboard + 120 Jumper Wires + LED Kit', 'Full-size 830-point breadboard, 120 jumper wires and 50 assorted LEDs and resistors. Perfect for DLD lab.', 'hardware', 'new', 380.00, 1, NULL, NULL, NULL, 'approved', NULL, 121, NOW() - INTERVAL 100 DAY),
 (14, 2, 'PHY 111', 'Fundamentals of Physics (Halliday), 10th Ed.', 'Good condition. Sold to a junior already.', 'textbook', 'good', 700.00, 0, NULL, NULL, NULL, 'sold_out', NULL, 99, NOW() - INTERVAL 110 DAY),
-(15, 5, 'CSE 311', 'Operating Systems: Scheduling and Deadlock Notes', 'Process scheduling algorithms with Gantt charts, Banker''s algorithm and deadlock detection examples.', 'notes', NULL, 130.00, NULL, NULL, 'seed/notes/cse311-os.pdf', 6, 'pending', NULL, 0, NOW() - INTERVAL 1 DAY),
+(15, 2, 'CSE 311', 'Operating Systems: Scheduling and Deadlock Notes', 'Process scheduling algorithms with Gantt charts, Banker''s algorithm and deadlock detection examples.', 'notes', NULL, 130.00, NULL, NULL, 'seed/notes/cse311-os.pdf', 6, 'pending', NULL, 0, NOW() - INTERVAL 1 DAY),
 (16, 6, 'CSE 382', 'ESP32 Dev Board (WiFi + BLE)', 'Brand new, still in the anti-static bag. Bought two by mistake.', 'hardware', 'new', 650.00, 1, NULL, NULL, NULL, 'pending', NULL, 0, NOW() - INTERVAL 2 DAY),
-(17, 5, 'CSE 321', 'Computer Networks Class Notes', 'Scanned notes from the whole semester.', 'notes', NULL, 100.00, NULL, NULL, 'seed/notes/cse311-os.pdf', 6, 'rejected', 'The scan is blurry on most pages. Please upload a clearer PDF.', 0, NOW() - INTERVAL 8 DAY);
+(17, 2, 'CSE 321', 'Computer Networks Class Notes', 'Scanned notes from the whole semester.', 'notes', NULL, 100.00, NULL, NULL, 'seed/notes/cse311-os.pdf', 6, 'rejected', 'The scan is blurry on most pages. Please upload a clearer PDF.', 0, NOW() - INTERVAL 8 DAY);
 
 -- ------------------------------------------------------------ inquiries
 INSERT INTO inquiries (listing_id, user_id, question, answer, answered_at, created_at) VALUES
@@ -141,19 +141,39 @@ INSERT INTO notifications (user_id, type, message, link, is_read, created_at) VA
 (5, 'listing', 'Your listing "Computer Networks Class Notes" was not approved.', '/dashboard.html#listings', 0, NOW() - INTERVAL 7 DAY);
 
 -- ----------------------------------------------------------------- chat
-INSERT INTO conversations (id, user_a, user_b, listing_id, last_message_at, created_at) VALUES
-(1, 2, 3, 12, NOW() - INTERVAL 9 DAY, NOW() - INTERVAL 10 DAY),
-(2, 3, 4, 11, NOW() - INTERVAL 6 DAY, NOW() - INTERVAL 6 DAY);
+INSERT INTO conversations (id, type, user_a, user_b, listing_id, created_by, last_message_at, created_at) VALUES
+(1, 'direct', 2, 3, 12, 3, NOW() - INTERVAL 9 DAY, NOW() - INTERVAL 10 DAY),
+(2, 'direct', 3, 4, 11, 3, NOW() - INTERVAL 6 DAY, NOW() - INTERVAL 6 DAY),
+(3, 'direct', 1, 5, NULL, 1, NOW() - INTERVAL 3 HOUR, NOW() - INTERVAL 3 HOUR);
 
-INSERT INTO messages (conversation_id, sender_id, body, is_read, created_at) VALUES
-(1, 3, 'Hi! I just ordered the multimeter. When can we meet?', 1, NOW() - INTERVAL 10 DAY),
-(1, 2, 'Thanks! I set the meetup at the library gate, 2 PM. Works?', 1, NOW() - INTERVAL 9 DAY - INTERVAL 2 HOUR),
-(1, 3, 'Perfect, see you there.', 1, NOW() - INTERVAL 9 DAY),
-(2, 3, 'Is the Arduino still available? Can you hold it till Sunday?', 1, NOW() - INTERVAL 6 DAY - INTERVAL 1 HOUR),
-(2, 4, 'It is. I can hold it till Sunday evening.', 0, NOW() - INTERVAL 6 DAY);
+INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES
+(1, 1, 3, 'Hi! I just ordered the multimeter. When can we meet?', NOW() - INTERVAL 10 DAY),
+(2, 1, 2, 'Thanks! I set the meetup at the library gate, 2 PM. Works?', NOW() - INTERVAL 9 DAY - INTERVAL 2 HOUR),
+(3, 1, 3, 'Perfect, see you there.', NOW() - INTERVAL 9 DAY),
+(4, 2, 3, 'Is the Arduino still available? Can you hold it till Sunday?', NOW() - INTERVAL 6 DAY - INTERVAL 1 HOUR),
+(5, 2, 4, 'It is. I can hold it till Sunday evening.', NOW() - INTERVAL 6 DAY),
+(6, 3, 1, 'Hi Mim, I am checking your student ID. The photo is a little dark. Is your student ID number 2025000000404?', NOW() - INTERVAL 3 HOUR);
+
+-- who is in each chat, and the last message each person has read
+INSERT INTO conversation_members (conversation_id, user_id, last_read_id, joined_at) VALUES
+(1, 2, 3, NOW() - INTERVAL 10 DAY), (1, 3, 3, NOW() - INTERVAL 10 DAY),
+(2, 3, 4, NOW() - INTERVAL 6 DAY),  (2, 4, 5, NOW() - INTERVAL 6 DAY),
+(3, 1, 6, NOW() - INTERVAL 3 HOUR), (3, 5, 0, NOW() - INTERVAL 3 HOUR);
 
 -- -------------------------------------------------------------- reports
 INSERT INTO reports (reporter_id, target_type, target_id, reason, details, status, admin_response, resolved_by, created_at, resolved_at) VALUES
 (7, 'order_item', 13, 'not_delivered', 'Paid five days ago, the seller has not set a meetup or replied.', 'open', NULL, NULL, NOW() - INTERVAL 1 DAY, NULL),
 (5, 'listing', 5, 'poor_quality', 'Two pages of the formula sheet look cut off at the bottom.', 'open', NULL, NULL, NOW() - INTERVAL 2 DAY, NULL),
 (3, 'user', 6, 'abusive', 'Seller replied rudely when I asked for a discount.', 'dismissed', 'We reviewed the chat and found no abusive language. Please keep negotiations polite.', 1, NOW() - INTERVAL 30 DAY, NOW() - INTERVAL 28 DAY);
+
+-- ------------------------------------------------------- seller agreements
+-- Rafi, Tanvir and Farhan are approved sellers. Sadia's request waits for the admin.
+-- Nusrat and Mim are buyers only.
+INSERT INTO seller_applications (user_id, signature_name, phone, sells, about, terms_version, review_consent, status, admin_note, reviewed_by, created_at, reviewed_at) VALUES
+(2, 'Rafi Ahmed',   '01700000101', 'notes,hardware,tutoring', 'Final year CSE. I sell my own handwritten notes and lab kits I no longer use.', 'v2', 1, 'approved', NULL, 1, NOW() - INTERVAL 199 DAY, NOW() - INTERVAL 198 DAY),
+(4, 'Tanvir Hasan', '01700000303', 'notes,hardware,tutoring', 'Peer tutor for Algorithms, ML and Embedded Systems.', 'v2', 1, 'approved', NULL, 1, NOW() - INTERVAL 179 DAY, NOW() - INTERVAL 178 DAY),
+(6, 'Farhan Kabir', '01700000505', 'textbook', 'Selling BBA textbooks from previous semesters.', 'v2', 1, 'approved', NULL, 1, NOW() - INTERVAL 149 DAY, NOW() - INTERVAL 148 DAY),
+(7, 'Sadia Islam',  '01700000606', 'notes,textbook', 'I want to sell my CSE 1st year notes and two textbooks.', 'v2', 1, 'pending', NULL, NULL, NOW() - INTERVAL 1 DAY, NULL);
+
+UPDATE users SET seller_status = 'approved' WHERE id IN (2, 4, 6);
+UPDATE users SET seller_status = 'pending' WHERE id = 7;

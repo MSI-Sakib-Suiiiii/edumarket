@@ -1,0 +1,22 @@
+# Render blueprint: New + > Blueprint > pick this repository.
+services:
+  - type: web
+    name: edumarket
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: DATABASE_URL
+        sync: false # paste the Aiven service URI
+      - key: DB_SSL_CA
+        sync: false # paste the Aiven CA certificate (optional, makes the connection verify Aiven)

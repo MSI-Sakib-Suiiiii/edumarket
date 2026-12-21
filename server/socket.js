@@ -3,7 +3,7 @@ const { Server } = require('socket.io');
 const db = require('./config/db');
 const { loadUser } = require('./middleware/auth');
 const { setIo } = require('./utils/notify');
-const { sendMessage } = require('./routes/chat');
+const { sendMessage, getConversation, memberIds } = require('./routes/chat');
 
 function initSocket(httpServer) {
   const io = new Server(httpServer);
@@ -25,6 +25,10 @@ function initSocket(httpServer) {
 
     socket.on('chat:send', async (data, ack) => {
       try {
+        // Re-read the ID status so a student verified mid-session can chat without reconnecting.
+        // sendMessage checks membership and who this student may talk to.
+        const [[fresh]] = await db.query('SELECT id_status FROM users WHERE id = ?', [socket.user.id]);
+        socket.user.id_status = fresh?.id_status;
         const msg = await sendMessage(socket.user, Number(data?.conversationId), data?.body);
         ack?.({ ok: true, message: msg });
       } catch (err) {
@@ -35,11 +39,11 @@ function initSocket(httpServer) {
     socket.on('chat:typing', async (data) => {
       const convId = Number(data?.conversationId);
       if (!convId) return;
-      const [rows] = await db.query('SELECT user_a, user_b FROM conversations WHERE id = ?', [convId]);
-      const c = rows[0];
-      if (!c || (c.user_a !== socket.user.id && c.user_b !== socket.user.id)) return;
-      const other = c.user_a === socket.user.id ? c.user_b : c.user_a;
-      io.to(`user:${other}`).emit('chat:typing', { conversationId: convId, name: socket.user.name });
+      try {
+        await getConversation(convId, socket.user); // must be a member
+        (await memberIds(convId)).filter((uid) => uid !== socket.user.id)
+          .forEach((uid) => io.to(`user:${uid}`).emit('chat:typing', { conversationId: convId, name: socket.user.name }));
+      } catch { /* not a member: ignore */ }
     });
   });
 

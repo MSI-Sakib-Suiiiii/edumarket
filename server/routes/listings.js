@@ -1,10 +1,10 @@
 const router = require('express').Router();
 const db = require('../config/db');
-const { requireAuth, optionalAuth, requireStudent } = require('../middleware/auth');
+const { requireAuth, optionalAuth, requireStudent, requireVerified, requireSeller } = require('../middleware/auth');
 const { upload, rel, abs, isRealPdf, removeFile } = require('../middleware/upload');
 const { countPages, buildPreview } = require('../utils/pdf');
 const { notify } = require('../utils/notify');
-const { str, num, oneOf, id, fail } = require('../utils/http');
+const { str, num, oneOf, id, fail, pageParams, lastPage } = require('../utils/http');
 
 const CATEGORIES = ['notes', 'textbook', 'hardware'];
 const CONDITIONS = ['new', 'like_new', 'good', 'fair'];
@@ -29,7 +29,8 @@ async function attachWishlist(rows, user) {
   return rows;
 }
 
-// GET /api/listings  - public catalog with filters
+// GET /api/listings  - public catalog with filters.
+// With ?page=N it returns one page: { items, total, page, pages, per_page }. Without it, a plain array (up to ?limit).
 router.get('/', optionalAuth, async (req, res) => {
   const where = ["l.status = 'approved'", "u.status = 'active'"];
   const params = [];
@@ -49,9 +50,19 @@ router.get('/', optionalAuth, async (req, res) => {
   const order = {
     price_asc: 'l.price ASC', price_desc: 'l.price DESC', popular: 'l.views DESC', rating: 'rating DESC',
   }[sort] || 'l.created_at DESC';
-  const limit = Math.min(Number(req.query.limit) || 60, 100);
+  const base = `${CARD_SELECT} WHERE ${where.join(' AND ')} ${having}`;
+  const orderBy = `ORDER BY ${order}, l.id DESC`; // id as a tie-breaker keeps pages stable
 
-  const [rows] = await db.query(`${CARD_SELECT} WHERE ${where.join(' AND ')} ${having} ORDER BY ${order} LIMIT ${limit}`, params);
+  if (req.query.page !== undefined) {
+    const { page: wanted, perPage } = pageParams(req.query, { perPage: 12 });
+    const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM (${base}) AS matches`, params);
+    const pages = lastPage(total, perPage);
+    const page = Math.min(wanted, pages);
+    const [rows] = await db.query(`${base} ${orderBy} LIMIT ? OFFSET ?`, [...params, perPage, (page - 1) * perPage]);
+    return res.json({ items: await attachWishlist(rows, req.user), total, page, pages, per_page: perPage });
+  }
+  const limit = Math.min(Number(req.query.limit) || 60, 100);
+  const [rows] = await db.query(`${base} ${orderBy} LIMIT ${limit}`, params);
   res.json(await attachWishlist(rows, req.user));
 });
 
@@ -151,7 +162,7 @@ function cleanupUploads(req) {
 }
 
 // POST /api/listings  - create (goes to the admin approval queue)
-router.post('/', requireAuth, requireStudent, listingUpload, async (req, res) => {
+router.post('/', requireAuth, requireVerified, requireStudent, requireSeller, listingUpload, async (req, res) => {
   try {
     const category = oneOf(req.body.category, CATEGORIES, 'Category');
     const isNotes = category === 'notes';
@@ -171,10 +182,10 @@ router.post('/', requireAuth, requireStudent, listingUpload, async (req, res) =>
     }
 
     const [r] = await db.query(
-      `INSERT INTO listings (seller_id, course_code, title, description, category, item_condition, price, stock, image_path, file_path, page_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO listings (seller_id, course_code, title, description, category, item_condition, price, stock, image_path, file_path, page_count, file_updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, IF(? IS NULL, NULL, NOW()))`,
       [req.user.id, data.course_code, data.title, data.description, category, data.item_condition, data.price, data.stock,
-        image ? rel(image) : null, isNotes ? rel(file) : null, pageCount]
+        image ? rel(image) : null, isNotes ? rel(file) : null, pageCount, isNotes ? rel(file) : null]
     );
     res.status(201).json({ id: r.insertId, status: 'pending' });
   } catch (err) {
@@ -184,7 +195,7 @@ router.post('/', requireAuth, requireStudent, listingUpload, async (req, res) =>
 });
 
 // PUT /api/listings/:id  - edit own listing
-router.put('/:id', requireAuth, listingUpload, async (req, res) => {
+router.put('/:id', requireAuth, requireVerified, listingUpload, async (req, res) => {
   try {
     const listingId = id(req.params.id);
     const [[old]] = await db.query('SELECT * FROM listings WHERE id = ?', [listingId]);
@@ -213,9 +224,9 @@ router.put('/:id', requireAuth, listingUpload, async (req, res) => {
     if (status === 'sold_out' && data.stock > 0) status = 'approved';
 
     await db.query(
-      `UPDATE listings SET title=?, description=?, course_code=?, price=?, stock=?, item_condition=?, image_path=?, file_path=?, page_count=?, status=?, admin_note=IF(? = 'pending', NULL, admin_note) WHERE id=?`,
+      `UPDATE listings SET title=?, description=?, course_code=?, price=?, stock=?, item_condition=?, image_path=?, file_path=?, page_count=?, file_updated_at=IF(?, NOW(), file_updated_at), status=?, admin_note=IF(? = 'pending', NULL, admin_note) WHERE id=?`,
       [data.title, data.description, data.course_code, data.price, data.stock, data.item_condition,
-        image ? rel(image) : old.image_path, filePath, pageCount, status, status, listingId]
+        image ? rel(image) : old.image_path, filePath, pageCount, filePath !== old.file_path, status, status, listingId]
     );
     if (image) removeFile(old.image_path);
     if (file && isNotes && old.file_path !== filePath) removeFile(old.file_path);
@@ -235,7 +246,7 @@ router.put('/:id', requireAuth, listingUpload, async (req, res) => {
 });
 
 // DELETE /api/listings/:id  - remove (archived if it already has orders)
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requireVerified, async (req, res) => {
   const listingId = id(req.params.id);
   const [[old]] = await db.query('SELECT * FROM listings WHERE id = ?', [listingId]);
   if (!old || old.seller_id !== req.user.id) fail(404, 'Listing not found.');
@@ -261,12 +272,13 @@ router.get('/:id/preview', async (req, res) => {
   res.send(pdf);
 });
 
-// GET /api/listings/:id/download  - full PDF for buyers (and the seller/admin)
+// GET /api/listings/:id/download  - full PDF for buyers and the seller.
+// Admins review files through /api/admin/listings/:id/file instead, which is logged and notifies the seller.
 router.get('/:id/download', requireAuth, async (req, res) => {
   const listingId = id(req.params.id);
   const [[l]] = await db.query('SELECT title, file_path, seller_id FROM listings WHERE id = ?', [listingId]);
   if (!l || !l.file_path) fail(404, 'File not found.');
-  let allowed = req.user.role === 'admin' || req.user.id === l.seller_id;
+  let allowed = req.user.id === l.seller_id;
   if (!allowed) {
     const [p] = await db.query(
       `SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id
@@ -279,7 +291,7 @@ router.get('/:id/download', requireAuth, async (req, res) => {
 });
 
 // ---------------------------------------------------------- Q&A thread
-router.post('/:id/questions', requireAuth, async (req, res) => {
+router.post('/:id/questions', requireAuth, requireVerified, async (req, res) => {
   const listingId = id(req.params.id);
   const question = str(req.body.question, { name: 'Question', min: 5, max: 500 });
   const [[l]] = await db.query('SELECT id, title, seller_id, status FROM listings WHERE id = ?', [listingId]);
@@ -290,7 +302,7 @@ router.post('/:id/questions', requireAuth, async (req, res) => {
   res.status(201).json({ id: r.insertId });
 });
 
-router.post('/questions/:qid/answer', requireAuth, async (req, res) => {
+router.post('/questions/:qid/answer', requireAuth, requireVerified, async (req, res) => {
   const qid = id(req.params.qid);
   const answer = str(req.body.answer, { name: 'Answer', min: 2, max: 1000 });
   const [[q]] = await db.query(

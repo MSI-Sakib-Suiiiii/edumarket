@@ -2,7 +2,7 @@
 
 **A peer-to-peer campus marketplace for course notes, used textbooks, lab hardware and peer tutoring.**
 
-EduMarket is our Web & Internet Programming Lab project at Southeast University. Students list what they no longer need, find it by course code, unlock digital notes the moment they check out, meet on campus for physical items, and book an hour with a senior who aced the course. An admin keeps the board honest by approving listings, checking student IDs and settling disputes.
+EduMarket is our Web & Internet Programming Lab project at Southeast University. Students list what they no longer need, find it by course code, unlock digital notes the moment they check out, meet on campus for physical items, and book a tutoring session with a senior student. An admin approves listings, checking student IDs and settling disputes.
 
 > Payments are simulated. No real money moves, and no card or wallet details are stored.
 
@@ -15,6 +15,7 @@ EduMarket is our Web & Internet Programming Lab project at Southeast University.
 - [Screenshots](#screenshots)
 - [Getting started (XAMPP)](#getting-started-xampp)
 - [Demo accounts](#demo-accounts)
+- [Put it online (Render + Aiven, free)](#put-it-online-render--aiven-free)
 - [Project structure](#project-structure)
 - [API overview](#api-overview)
 - [Testing](#testing)
@@ -33,13 +34,13 @@ EduMarket is our Web & Internet Programming Lab project at Southeast University.
 | **Buyer** | Cart with several items, one checkout, instant PDF unlock for notes, campus meetup flow for physical items, confirm receipt, rate and review after purchase, ask sellers questions |
 | **Seller** | List digital notes (PDF), textbooks and lab hardware, edit or remove listings, answer questions, set meetup place and time, track sales |
 | **Peer tutor** | Publish hourly slots per course, accept or decline requests, mark sessions complete |
-| **Admin** | Approve, reject or flag listings, verify student ID cards, suspend users, resolve disputes, add courses |
+| **Admin** | Approve, reject or flag listings, verify student ID cards, approve or revoke sellers, suspend users, resolve disputes, add courses |
 
-Every student account can buy, sell and tutor. Roles are about what you do, not separate sign-ups.
+There are only two kinds of account: **admin** and **student**. Every student starts as a **buyer**, and only after an admin verifies the student ID card uploaded at sign-up. To **sell** items or offer **paid tutoring**, a verified student signs the seller agreement (authentic and legal items, own work, copyright, academic honesty, safe meetups) from the dashboard. The admin reviews it under **Seller requests** and approves or rejects it, and can later revoke selling rights, which hides that seller's listings. The agreement includes a separate consent that admins may open uploaded files for review. Admins open notes PDFs inside the admin panel (not as a download), every view is logged with an access log, the seller is notified each time, and a notes listing cannot be approved until its current file has been checked. Until then the student can log in and browse, but cannot buy, sell, book or offer tutoring, use the wishlist, ask questions, message other students or report. They can still read and answer messages from the admin. The admin account is created by the database seed, not through sign-up.
 
 ### 8 new features added after faculty feedback
 
-1. **Real-time buyer and seller chat** with Socket.io: live messages, typing indicator, unread counts, REST fallback when the socket is offline.
+1. **Messenger-style chat** with Socket.io: live messages, typing indicator, unread counts, REST fallback when the socket is offline. Students message each other one to one. The admin can message anyone (students cannot start a chat with the admin), create **group chats**, add or remove people, and close or reopen a chat. From a report, **Start group chat with buyer and seller** opens a dispute chat with the reporter, the other party and the admin so they can negotiate. Resolving the report posts the decision in that chat and closes it.
 2. **Wishlist and notifications**: save listings, get notified when a seller drops the price, when your question is answered, when a meetup is set, and more. Notifications arrive live through the bell in the header.
 3. **Watermarked PDF preview**: buyers see the first 2 pages of any notes, stamped "EDUMARKET PREVIEW", before paying. The full file stays private until purchase.
 4. **Mock checkout with PDF invoice**: bKash, Nagad, card or cash on meetup (all simulated, with input validation), a payment reference, and a downloadable PDF invoice for every order.
@@ -51,7 +52,7 @@ Every student account can buy, sell and tutor. Roles are about what you do, not 
 ### Also included
 
 - Public student profiles with listings, reviews and tutoring ratings
-- Student ID verification badge
+- Student ID card required at sign-up, checked by the admin before the account can trade
 - JWT login, bcrypt password hashing, rate-limited login, helmet security headers, file type checks on uploads, private storage for notes and ID cards
 - Responsive layout that works on phones
 
@@ -64,7 +65,6 @@ Every student account can buy, sell and tutor. Roles are about what you do, not 
 | Frontend | HTML5, Tailwind CSS 3, vanilla JavaScript (ES modules), Chart.js, Socket.io client |
 | Backend | Node.js, Express 5, JWT (jsonwebtoken), bcryptjs, Multer, Socket.io, pdf-lib, PDFKit, helmet, express-rate-limit |
 | Database | MySQL / MariaDB (XAMPP) with mysql2 |
-| Fonts | Fraunces, Instrument Sans, IBM Plex Mono (self-hosted through Fontsource) |
 
 ---
 
@@ -149,19 +149,47 @@ All student accounts use the password **`Student@123`**. The login page also has
 | --- | --- | --- |
 | `admin@edumarket.test` | `Admin@123` | Admin desk: listing queue, ID checks, disputes, users |
 | `rafi@edumarket.test` | `Student@123` | Seller with sales history, charts, meetups to set |
-| `nusrat@edumarket.test` | `Student@123` | Buyer with orders, wishlist, a tutoring session to rate, chats |
+| `nusrat@edumarket.test` | `Student@123` | Buyer only (not a seller yet), with orders, wishlist, a tutoring session to rate, chats |
 | `tanvir@edumarket.test` | `Student@123` | Peer tutor with slots and booking requests, also sells |
-| `mim@edumarket.test` | `Student@123` | New EEE student with an ID waiting for verification |
-| `farhan@edumarket.test` | `Student@123` | BBA student selling books, unverified ID |
-| `sadia@edumarket.test` | `Student@123` | Fresh buyer with no orders yet |
+| `mim@edumarket.test` | `Student@123` | New EEE student with an ID waiting for verification (can only browse) |
+| `farhan@edumarket.test` | `Student@123` | BBA student selling textbooks |
+| `sadia@edumarket.test` | `Student@123` | Buyer whose seller request is waiting for the admin |
 
 ### A quick demo script
 
 1. Log in as **Nusrat**, open a notes listing, view the free preview, add to cart and check out with bKash (use any number like `01711000000`). Download the PDF and the invoice.
 2. Message the seller from the listing. Log in as **Rafi** in another browser (or a private window) and reply. Messages appear live.
-3. As **Rafi**, open Dashboard → Sales and set a meetup for a hardware order. Check the charts in Overview.
-4. As **Tanvir**, add a tutoring slot. As Nusrat, book it from the Tutors page. Back as Tanvir, confirm it. Nusrat can rate the session that is already marked completed.
-5. As **Admin**, approve the pending listings, verify Mim's ID card, and resolve the open dispute with a mock refund.
+3. As the admin, open **Reports**, click **Start group chat with buyer and seller** on the order dispute, and write in it. Log in as **Sadia** (buyer) or **Farhan** (seller) to see the same chat.
+4. As **Rafi**, open Dashboard → Sales and set a meetup for a hardware order. Check the charts in Overview.
+5. As **Tanvir**, add a tutoring slot. As Nusrat, book it from the Tutors page. Back as Tanvir, confirm it. Nusrat can rate the session that is already marked completed.
+6. As **Admin**, approve the pending listings, verify Mim's ID card, approve Sadia's seller request under Seller requests, and resolve the open dispute with a mock refund.
+
+---
+
+## Put it online (Render + Aiven, free)
+
+The site runs on [Render](https://render.com) (free web service) with the database on [Aiven](https://aiven.io) (free MySQL). Limits of the free plans:
+
+- The site sleeps after 15 minutes without visitors. The next visit takes about a minute to load.
+- Render's disk is wiped on every restart and redeploy, so photos, PDFs and ID cards uploaded on the live site are lost then. The demo files in `storage/seed` are part of the code and always stay.
+
+**1. Database (Aiven)**
+1. Create a free MySQL service on Aiven.
+2. From its overview page, copy the **Service URI** and download the **CA certificate**.
+3. Create a file `.env.production` in this folder (git ignores it):
+   ```
+   DATABASE_URL=mysql://avnadmin:PASSWORD@HOST:PORT/defaultdb?ssl-mode=REQUIRED
+   ADMIN_PASSWORD=a-long-password-only-you-know
+   ```
+4. Run `npm run db:setup:prod`. It creates the `edumarket` database with the demo data and gives the admin account your password instead of the public demo one. **Running it again deletes everything on the live site.**
+
+**2. Web service (Render)**
+1. Push this repository to GitHub.
+2. On Render choose **New > Blueprint** and pick the repository. `render.yaml` sets the build, start command, health check and a random `JWT_SECRET`.
+3. When asked, paste the Aiven Service URI into `DATABASE_URL`, and the contents of the CA certificate into `DB_SSL_CA`.
+4. Render gives the site a public address like `https://edumarket-xxxx.onrender.com`. Every push to GitHub redeploys it.
+
+On the live site the admin logs in with `admin@edumarket.test` and the `ADMIN_PASSWORD` from step 1. The demo student accounts keep their public password.
 
 ---
 
@@ -174,7 +202,7 @@ edumarket/
 │   └── seed.sql              # demo users, courses, listings, orders, chats
 ├── public/                   # frontend served by Express
 │   ├── *.html                # one file per page
-│   ├── css/                  # app.css (built by Tailwind), fonts.css
+│   ├── css/                  # app.css (built by Tailwind)
 │   ├── img/
 │   └── js/
 │       ├── core.js           # API helper, session, cart, header, toasts, cards
@@ -209,10 +237,10 @@ All endpoints are under `/api`. Protected routes need `Authorization: Bearer <to
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET/PUT /auth/me`, `PUT /auth/password`, `POST /auth/id-card` |
-| Listings | `GET /listings` (filters: `q, course, dept, category, min, max, rating, seller, sort`), `GET /listings/:id`, `POST /listings`, `PUT /listings/:id`, `DELETE /listings/:id`, `GET /listings/:id/preview`, `GET /listings/:id/download`, `GET /listings/:id/recommendations`, `POST /listings/:id/questions`, `POST /listings/questions/:qid/answer` |
+| Listings | `GET /listings` (filters: `q, course, dept, category, min, max, rating, seller, sort`; add `page` and `per_page` for one page plus the total), `GET /listings/:id`, `POST /listings`, `PUT /listings/:id`, `DELETE /listings/:id`, `GET /listings/:id/preview`, `GET /listings/:id/download`, `GET /listings/:id/recommendations`, `POST /listings/:id/questions`, `POST /listings/questions/:qid/answer` |
 | Orders | `POST /orders`, `GET /orders/mine`, `GET /orders/sales`, `GET /orders/seller-stats`, `GET /orders/:id/invoice`, `PUT /orders/items/:id/meetup`, `PUT /orders/items/:id/confirm`, `PUT /orders/items/:id/cancel`, `POST /orders/items/:id/review` |
 | Tutoring | `GET /tutoring/slots`, `POST /tutoring/slots`, `DELETE /tutoring/slots/:id`, `POST /tutoring/slots/:id/book`, `GET /tutoring/mine`, `GET /tutoring/bookings`, `PUT /tutoring/bookings/:id`, `POST /tutoring/bookings/:id/rate`, `GET /tutoring/tutors/:id/reviews` |
-| Chat | `GET /chat`, `POST /chat/start`, `GET/POST /chat/:id/messages`, plus Socket.io events `chat:send`, `chat:message`, `chat:typing`, `notification` |
+| Chat | `GET /chat`, `POST /chat/start`, `GET /chat/:id`, `GET/POST /chat/:id/messages`; admin only: `POST /chat/groups`, `POST /chat/report/:reportId`, `POST /chat/:id/members`, `DELETE /chat/:id/members/:userId`, `PUT /chat/:id/close`. Socket.io events `chat:send`, `chat:message`, `chat:typing`, `chat:update`, `notification` |
 | Wishlist and notifications | `GET /wishlist`, `POST/DELETE /wishlist/:listingId`, `GET /notifications`, `PUT /notifications/read-all`, `PUT /notifications/:id/read` |
 | Reports | `POST /reports`, `GET /reports/mine` |
 | Admin | `GET /admin/stats`, `GET/PUT /admin/listings`, `GET /admin/users`, `PUT /admin/users/:id/status`, `GET /admin/verifications`, `GET /admin/users/:id/id-card`, `PUT /admin/users/:id/verify`, `GET/PUT /admin/reports`, `GET /admin/orders`, `POST /admin/courses` |
@@ -231,13 +259,13 @@ npm start
 npm run test:e2e
 ```
 
-The test walks through guest browsing, registration, listing and approval, wishlist price drops, Q&A, multi-item checkout, PDF download, meetups, reviews, invoices, seller stats, live chat over Socket.io, tutoring bookings and ratings, recommendations, reports, disputes with refunds, ID verification and suspension. It changes data, so run `npm run db:setup` afterwards to reset.
+The test walks through guest browsing, registration, listing and approval, wishlist price drops, Q&A, multi-item checkout, PDF download, meetups, reviews, invoices, seller stats, live chat over Socket.io, admin group and dispute chats, tutoring bookings and ratings, recommendations, reports, disputes with refunds, ID verification and suspension. It changes data, so run `npm run db:setup` afterwards to reset.
 
 ---
 
 ## Design notes
 
-The look is built around a campus notice board, "the campus stall": warm paper background, ink outlines, hard offset shadows, price tags with a punched hole, perforated tutoring tickets and course codes stamped like library labels. Each category has its own color and pattern (notes are yellow with ruled lines, textbooks blue with a grid, hardware peach with dots), so a listing without a photo still gets a cover. All components live in `src/input.css`.
+The interface uses a plain, clean layout: white surfaces on a light gray background, one blue brand color, thin gray borders and the system font. Listings without a photo get a light tinted cover with an icon for their category (notes, textbooks, hardware). Shared components such as buttons, cards, inputs and badges are defined in `src/input.css`, and the colors are in `tailwind.config.js`.
 
 ---
 

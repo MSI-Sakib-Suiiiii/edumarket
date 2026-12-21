@@ -14,9 +14,8 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-10">
     <div class="grid md:grid-cols-[1.3fr_1fr] gap-6 items-end">
       <div>
-        <div class="section-label">Peer tutoring</div>
-        <h1 class="text-5xl md:text-6xl font-black mt-1 leading-[0.95]">Book an hour with someone who <span class="marker">aced it</span>.</h1>
-        <p class="mt-4 text-lg max-w-xl">Seniors post open slots for the courses they did well in. Pick a time, add a note about what you are stuck on, and they confirm.</p>
+        <h1 class="text-2xl font-bold">Peer tutoring</h1>
+        <p class="mt-2 text-muted max-w-xl">Senior students post open time slots for courses they have completed. Choose a slot, add a short note about what you need help with, and wait for the tutor to confirm.</p>
       </div>
       <form id="slot-filters" class="panel p-4 grid grid-cols-2 gap-3">
         <div class="col-span-2"><label class="label" for="f-course">Course</label><select id="f-course" name="course" class="input"><option value="">All courses</option></select></div>
@@ -28,27 +27,27 @@
     <div class="mt-10 grid lg:grid-cols-[1.25fr_1fr] gap-8 items-start">
       <div>
         <div id="cal"></div>
-        <div class="flex flex-wrap gap-3 mt-3 text-xs font-mono">
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-mint border border-ink rounded-sm"></span>Open, in person</span>
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-sky border border-ink rounded-sm"></span>Open, online</span>
-          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-ink border border-ink rounded-sm"></span>Taken</span>
+        <div class="flex flex-wrap gap-3 mt-3 text-xs">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-green-100 border border-gray-200 rounded-sm"></span>Open, in person</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-blue-100 border border-gray-200 rounded-sm"></span>Open, online</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-gray-200 rounded-sm"></span>Taken</span>
         </div>
       </div>
       <div>
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-2xl font-bold" id="list-title">Upcoming slots</h2>
+          <h2 class="text-lg font-semibold" id="list-title">Upcoming slots</h2>
           <button class="text-sm underline font-semibold hidden" id="clear-day">Show all days</button>
         </div>
         <div id="slot-list" class="space-y-4"></div>
       </div>
     </div>
 
-    <section class="mt-16 panel bg-chalk text-paper p-8 grid md:grid-cols-[1fr_auto] gap-6 items-center">
+    <section class="mt-12 rounded-lg bg-brand text-white p-6 grid md:grid-cols-[1fr_auto] gap-6 items-center">
       <div>
-        <h2 class="text-3xl font-black text-paper">Got an A in something? Teach it.</h2>
-        <p class="mt-2 text-paper/80">Post your free hours from the dashboard. Students rate every session, and good ratings bring more bookings.</p>
+        <h2 class="text-xl font-semibold text-white">Want to tutor?</h2>
+        <p class="mt-2 text-white/80">You can add your available time slots from your dashboard.</p>
       </div>
-      <a href="/dashboard.html#tutoring" class="btn btn-yellow btn-lg">Post a slot</a>
+      <a href="/dashboard.html#tutoring" class="btn btn-light">Add a slot</a>
     </section>
   </main>
   <footer id="site-footer"></footer>

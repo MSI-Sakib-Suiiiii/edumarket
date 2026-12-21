@@ -14,20 +14,22 @@
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-8 pb-4">
     <div class="flex items-end justify-between mb-5">
       <div>
-        <div class="section-label">Inbox</div>
-        <h1 class="text-4xl font-black mt-1">Messages</h1>
+        <h1 class="text-2xl font-bold">Messages</h1>
       </div>
-      <span id="live-dot" class="chip"><span class="w-2 h-2 rounded-full bg-muted"></span> Connecting</span>
+      <span id="live-dot" class="chip"><span class="w-2 h-2 rounded-full bg-gray-400"></span> Connecting</span>
     </div>
     <div class="panel grid md:grid-cols-[300px_1fr] h-[calc(100vh-15rem)] min-h-[480px] overflow-hidden">
-      <aside id="conv-pane" class="border-b-2 md:border-b-0 md:border-r-2 border-ink flex flex-col min-h-0">
-        <div class="px-4 py-3 border-b-2 border-ink bg-card font-mono text-xs uppercase tracking-widest">Conversations</div>
+      <aside id="conv-pane" class="border-b md:border-b-0 md:border-r border-gray-200 flex flex-col min-h-0">
+        <div class="px-4 py-2.5 border-b border-gray-200 bg-white flex items-center justify-between">
+          <span class="text-sm font-medium">Chats</span>
+          <button id="new-group" class="btn btn-sm hidden">New group</button>
+        </div>
         <div id="conv-list" class="flex-1 overflow-y-auto"></div>
       </aside>
-      <section id="chat-pane" class="flex flex-col min-h-0 bg-paper/60">
+      <section id="chat-pane" class="flex flex-col min-h-0 bg-gray-50/60">
         <div class="flex-1 grid place-items-center p-8 text-center text-muted" id="chat-empty">
-          <div><div class="font-display text-3xl font-black text-ink">Pick a conversation</div>
-          <p class="mt-2">Message a seller from any listing, or a tutor from their slot.</p></div>
+          <div><div class="text-xl font-semibold text-gray-900">Pick a conversation</div>
+          <p class="mt-2">Message a seller from any listing or a tutor from their profile. Group chats started by the admin show up here too.</p></div>
         </div>
       </section>
     </div>

@@ -7,7 +7,13 @@ const multer = require('multer');
 const db = require('./config/db');
 const initSocket = require('./socket');
 
+if (process.env.NODE_ENV === 'production' && (process.env.JWT_SECRET || '').length < 32) {
+  console.error('JWT_SECRET must be set to a long random string (32+ characters) in production.');
+  process.exit(1);
+}
+
 const app = express();
+app.set('trust proxy', 1); // behind Render's proxy
 const ROOT = path.join(__dirname, '..');
 const nm = (p) => path.join(ROOT, 'node_modules', p);
 
@@ -46,6 +52,7 @@ app.use('/api/wishlist', require('./routes/wishlist'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/seller', require('./routes/seller'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', require('./routes/public'));
 

@@ -10,7 +10,7 @@ function signToken(user) {
 async function loadUser(token) {
   const payload = jwt.verify(token, SECRET());
   const [rows] = await db.query(
-    'SELECT id, name, email, role, department, id_status, status FROM users WHERE id = ?',
+    'SELECT id, name, email, role, department, id_status, seller_status, status FROM users WHERE id = ?',
     [payload.id]
   );
   return rows[0] || null;
@@ -58,4 +58,32 @@ function requireStudent(req, res, next) {
   next();
 }
 
-module.exports = { signToken, loadUser, requireAuth, optionalAuth, requireAdmin, requireStudent };
+// Students must have their ID card verified by an admin before they can buy, sell, tutor or chat.
+const NOT_VERIFIED = {
+  unverified: 'Upload your student ID card from your dashboard. You can buy and sell once an admin verifies it.',
+  pending: 'Your student ID is waiting for admin approval. You can buy and sell once it is verified.',
+  rejected: 'Your student ID was not approved. Upload a clear photo again from your dashboard.',
+};
+function verifiedError(user) {
+  if (!user || user.role === 'admin' || user.id_status === 'verified') return null;
+  return NOT_VERIFIED[user.id_status] || NOT_VERIFIED.unverified;
+}
+function requireVerified(req, res, next) {
+  const error = verifiedError(req.user);
+  if (error) return res.status(403).json({ error, code: 'ID_NOT_VERIFIED' });
+  next();
+}
+
+// Every student is a buyer. Listing items and offering tutoring need an approved seller agreement.
+const SELLER_STATUS_ERROR = {
+  pending: 'Your seller request is waiting for admin approval.',
+  rejected: 'Your seller request was not approved. You can update it and apply again from your dashboard.',
+  revoked: 'Your selling rights were removed by the admin.',
+};
+function requireSeller(req, res, next) {
+  if (req.user?.seller_status === 'approved') return next();
+  const error = SELLER_STATUS_ERROR[req.user?.seller_status] || 'Become a seller first: sign the seller agreement from your dashboard.';
+  res.status(403).json({ error, code: 'NOT_A_SELLER' });
+}
+
+module.exports = { signToken, loadUser, requireAuth, optionalAuth, requireAdmin, requireStudent, requireVerified, verifiedError, requireSeller };
