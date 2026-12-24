@@ -92,6 +92,10 @@ Taken from the live site with the demo data.
 | --- | --- | --- | --- |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Tutors](docs/screenshots/tutors.png) | ![Chat](docs/screenshots/chat.png) | ![Admin](docs/screenshots/admin.png) |
 
+| QR meetup handover |
+| --- |
+| ![The buyer's handover QR, scanned by the seller at the meetup](docs/screenshots/handover.png) |
+
 ---
 
 ## Getting started (XAMPP)
