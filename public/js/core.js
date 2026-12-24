@@ -45,6 +45,7 @@ export const getUser = () => {
   try { return JSON.parse(localStorage.getItem('em_user')); } catch { return null; }
 };
 export function setSession(token, user) {
+  if (token !== getToken()) clearSavedUserData(); // a new login: drop the previous user's offline copies
   localStorage.setItem('em_token', token);
   localStorage.setItem('em_user', JSON.stringify(user));
 }
@@ -60,6 +61,7 @@ export const verifyMessage = (u = getUser()) => VERIFY_MESSAGE[u?.id_status] || 
 export const isSeller = (u = getUser()) => u?.seller_status === 'approved';
 
 export function clearSession() {
+  clearSavedUserData();
   localStorage.removeItem('em_token');
   localStorage.removeItem('em_user');
 }
@@ -487,12 +489,14 @@ export function renderLayout(active = '') {
             <a href="/catalog.html?category=textbook" class="hover:text-gray-900">Textbooks</a>
             <a href="/catalog.html?category=hardware" class="hover:text-gray-900">Lab hardware</a>
             <a href="/tutors.html" class="hover:text-gray-900">Tutors</a>
+            <button type="button" data-install class="hidden font-medium text-brand hover:underline">Install the app</button>
           </div>
         </div>
         <div class="border-t border-gray-100 py-4 text-center text-xs text-muted">© ${new Date().getFullYear()} EduMarket</div>
       </div>`;
   }
   fillIcons();
+  setupApp();
   cart.save(cart.items()); // refresh badge
   if (user && getToken()) {
     refreshNotifications();
@@ -530,7 +534,8 @@ function bindHeader() {
     if (!e.target.closest('.dropdown')) document.querySelectorAll('.dropdown').forEach((d) => d.classList.add('hidden'));
   });
   document.getElementById('menu-btn')?.addEventListener('click', () => document.getElementById('mobile-nav').classList.toggle('hidden'));
-  document.getElementById('logout-btn')?.addEventListener('click', () => {
+  document.getElementById('logout-btn')?.addEventListener('click', async () => {
+    await disablePush().catch(() => {}); // a shared device must not keep getting this user's notifications
     clearSession();
     location.href = '/';
   });
@@ -585,7 +590,10 @@ export function connectSocket() {
     const s = document.createElement('script');
     s.src = '/socket.io/socket.io.js';
     s.onload = () => {
-      const socket = window.io({ auth: { token: getToken() } });
+      const socket = window.io({ auth: { token: getToken(), visible: !document.hidden } });
+      // Pushes go only to people with no EduMarket tab on screen (server/utils/push.js).
+      document.addEventListener('visibilitychange', () => socket.emit('presence', { visible: !document.hidden }));
+      socket.on('connect', () => socket.emit('presence', { visible: !document.hidden }));
       socket.on('notification', (n) => {
         notifState.items.unshift(n);
         notifState.unread += 1;
@@ -624,3 +632,77 @@ export async function startChat(userId, listingId) {
 export const qs = (name) => new URLSearchParams(location.search).get(name);
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+// ------------------------------------------------------------ installable app (PWA)
+let installPrompt = null;
+let appReady = false;
+
+function setupApp() {
+  if (appReady) return;
+  appReady = true;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+  // Offline bar
+  const bar = document.createElement('div');
+  bar.className = 'hidden fixed bottom-0 inset-x-0 z-50 bg-gray-900 text-white text-sm text-center py-2 px-4';
+  bar.setAttribute('role', 'status');
+  bar.textContent = 'You are offline. Showing pages saved on this device.';
+  document.body.appendChild(bar);
+  const paint = () => bar.classList.toggle('hidden', navigator.onLine);
+  window.addEventListener('online', paint);
+  window.addEventListener('offline', paint);
+  paint();
+
+  // "Install the app" appears when the browser allows it (Chrome, Edge, Android).
+  const showInstall = (on) => document.querySelectorAll('[data-install]').forEach((b) => b.classList.toggle('hidden', !on));
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; showInstall(true); });
+  window.addEventListener('appinstalled', () => { installPrompt = null; showInstall(false); toast('EduMarket is installed.'); });
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-install]') || !installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    showInstall(false);
+  });
+  if (installPrompt) showInstall(true);
+}
+
+function clearSavedUserData() {
+  navigator.serviceWorker?.controller?.postMessage('clear-user-data');
+}
+
+// ------------------------------------------------------------ push notifications
+const b64ToBytes = (b64) => {
+  const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
+export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+// 'unsupported' | 'denied' | 'on' | 'off'
+export async function pushState() {
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+
+export async function enablePush() {
+  if (!pushSupported()) throw new Error('This browser does not support notifications. On iPhone, add EduMarket to the Home Screen first.');
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Allow them in the browser settings for this site.');
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  const { key } = await api('/push/key');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+  await api('/push/subscribe', { method: 'POST', body: sub.toJSON() });
+}
+
+export async function disablePush() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  if (getToken()) await api('/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {});
+  await sub.unsubscribe();
+}

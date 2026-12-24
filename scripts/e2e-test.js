@@ -400,6 +400,23 @@ async function main() {
   check('tutor is told when the student leaves', await cT.waitFor('call:peer-left').then(() => true, () => false));
   cT.close(); cN.close(); cR.close();
 
+  // ------------------------------------------------ installable app and push
+  section('Installable app (PWA) and web push');
+  const manifest = await call('GET', '/manifest.webmanifest', { raw: true });
+  const mf = await manifest.json();
+  check('manifest is served with icons and standalone display', manifest.ok && mf.display === 'standalone' && mf.icons.some((i) => i.sizes === '512x512'));
+  const sw = await call('GET', '/sw.js', { raw: true });
+  check('service worker script is served', sw.ok && (await sw.text()).includes("addEventListener('push'"));
+  check('offline fallback page is served', (await get('/offline.html')).status === 200);
+  const vapid = await get('/api/push/key');
+  check('server has a VAPID public key (generated and saved once)', vapid.status === 200 && /^[A-Za-z0-9_-]{80,}$/.test(vapid.data.key));
+  check('the key stays the same', (await get('/api/push/key')).data.key === vapid.data.key);
+  const fakeSub = { endpoint: `https://push.example.invalid/${stamp}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+  check('subscribing needs a login', (await post('/api/push/subscribe', fakeSub)).status === 401);
+  check('a logged-in user subscribes this browser', (await post('/api/push/subscribe', fakeSub, { token: N })).status === 201);
+  check('non-https endpoints are refused', (await post('/api/push/subscribe', { ...fakeSub, endpoint: 'http://evil.test/x' }, { token: N })).status === 400);
+  check('unsubscribe works', (await post('/api/push/unsubscribe', { endpoint: fakeSub.endpoint }, { token: N })).status === 200);
+
   // ---------------------------------------------------------- recommendations
   section('Course-based recommendations');
   const forN = await get('/api/recommendations', { token: N });

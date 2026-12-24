@@ -1,7 +1,7 @@
 import {
   api, renderLayout, requireLogin, getUser, setSession, getToken, toast, modal, h, money, fmtDate, fmtDateTime, timeAgo, toDate,
   toInputDateTime, CATEGORY, CONDITION, icon, ICONS, statusChip, stars, starPicker, bindStarPicker, downloadFile,
-  startChat, reportModal, fillIcons, needsVerification, isSeller,
+  startChat, reportModal, fillIcons, needsVerification, isSeller, pushState, enablePush, disablePush,
 } from '../core.js';
 import { createCalendar } from '../calendar.js';
 
@@ -758,6 +758,31 @@ async function renderSeller() {
 }
 
 // ================================================================= profile
+// Push notification switch for this browser (see enablePush in core.js and public/sw.js).
+async function paintPush() {
+  const box = document.getElementById('push-box');
+  if (!box) return;
+  const state = await pushState();
+  box.innerHTML = {
+    unsupported: '<p class="text-muted">This browser does not support notifications. On iPhone, add EduMarket to the Home Screen first (Share → Add to Home Screen), then open it from there.</p>',
+    denied: '<p class="text-red-600">Notifications are blocked for this site. Allow them in the browser\'s site settings, then reload.</p>',
+    off: '<button class="btn btn-primary" data-push="on">Turn on notifications</button>',
+    on: `<p class="text-green-700 font-medium">${icon(ICONS.check, 'w-4 h-4 inline')} On for this device</p>
+      <div class="mt-3 flex gap-2"><button class="btn btn-sm" data-push="test">Send a test</button><button class="btn btn-sm btn-ghost" data-push="off">Turn off</button></div>`,
+  }[state];
+  box.onclick = async (e) => {
+    const what = e.target.closest('[data-push]')?.dataset.push;
+    if (!what) return;
+    e.target.disabled = true;
+    try {
+      if (what === 'on') { await enablePush(); toast('Notifications are on for this device.'); }
+      if (what === 'off') { await disablePush(); toast('Notifications are off for this device.'); }
+      if (what === 'test') { await api('/push/test', { method: 'POST' }); toast('Test sent. It may take a few seconds to arrive.'); }
+    } catch (err) { toast(err.message, 'error'); }
+    paintPush();
+  };
+}
+
 async function renderProfile() {
   const me = await api('/auth/me');
   setSession(getToken(), { ...getUser(), ...me });
@@ -783,6 +808,10 @@ async function renderProfile() {
         </form>`)}
       <div class="space-y-6">
         ${card(`
+          <h2 class="text-lg font-semibold">Notifications on this device</h2>
+          <p class="text-sm text-muted mt-1">Get messages, meetups and booking updates on this phone or computer, even when EduMarket is closed.</p>
+          <div id="push-box" class="mt-4 text-sm">Checking…</div>`)}
+        ${card(`
           <h2 class="text-lg font-semibold">Student ID verification</h2>
           <div class="mt-4">${idBox}</div>
           ${me.id_status !== 'verified' ? `
@@ -800,6 +829,7 @@ async function renderProfile() {
       </div>
     </div>`;
 
+  paintPush();
   document.getElementById('profile-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;

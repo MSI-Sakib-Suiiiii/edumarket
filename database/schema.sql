@@ -300,3 +300,23 @@ CREATE TABLE files (
   data        LONGBLOB NOT NULL,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------- web push
+-- App-wide settings (the VAPID key pair for web push is generated once and kept here).
+CREATE TABLE app_settings (
+  name        VARCHAR(100) NOT NULL PRIMARY KEY,
+  value       TEXT NOT NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Each browser that turned on notifications. See server/utils/push.js.
+CREATE TABLE push_subscriptions (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  endpoint    VARCHAR(500) NOT NULL,
+  p256dh      VARCHAR(200) NOT NULL,
+  auth        VARCHAR(100) NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_push_endpoint (endpoint),
+  CONSTRAINT fk_push_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

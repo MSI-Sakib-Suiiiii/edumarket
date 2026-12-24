@@ -25,6 +25,9 @@ function initSocket(httpServer) {
   io.on('connection', (socket) => {
     socket.join(`user:${socket.user.id}`);
     initCalls(io, socket);
+    // Whether this tab is on screen, so pushes go only to people who are not looking (utils/push.js).
+    socket.data.visible = socket.handshake.auth?.visible !== false;
+    socket.on('presence', (d) => { socket.data.visible = !!d?.visible; });
 
     socket.on('chat:send', async (data, ack) => {
       try {

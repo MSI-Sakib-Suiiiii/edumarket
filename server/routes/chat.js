@@ -11,6 +11,7 @@ const router = require('express').Router();
 const db = require('../config/db');
 const { requireAuth, requireAdmin, verifiedError } = require('../middleware/auth');
 const { getIo, notify } = require('../utils/notify');
+const { pushLater } = require('../utils/push');
 const { str, id, fail } = require('../utils/http');
 
 const isAdmin = (u) => u.role === 'admin';
@@ -50,6 +51,16 @@ async function insertMessage(convId, senderId, body, kind = 'text') {
   const [[msg]] = await db.query(
     `SELECT m.*, u.name AS sender_name, u.role AS sender_role FROM messages m LEFT JOIN users u ON u.id = m.sender_id WHERE m.id = ?`, [r.insertId]);
   await emitTo(convId, 'chat:message', msg);
+  if (kind === 'text') {
+    const [[c]] = await db.query('SELECT type, title FROM conversations WHERE id = ?', [convId]);
+    for (const uid of await memberIds(convId)) {
+      if (uid === senderId) continue;
+      pushLater(uid, {
+        title: c.type === 'group' ? `${msg.sender_name} in ${c.title}` : msg.sender_name,
+        body: body.slice(0, 140), url: `/messages.html?c=${convId}`, tag: `chat-${convId}`,
+      });
+    }
+  }
   return msg;
 }
 const systemNote = (convId, text) => insertMessage(convId, null, text, 'system');
