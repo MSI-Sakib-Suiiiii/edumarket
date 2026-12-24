@@ -133,7 +133,7 @@ router.get('/seller-stats', requireAuth, async (req, res) => {
   const [top] = await db.query(
     `SELECT l.id, l.title, l.views, COUNT(oi.id) AS sold, COALESCE(SUM(oi.price * oi.qty),0) AS revenue
      FROM listings l LEFT JOIN order_items oi ON oi.listing_id = l.id AND oi.status <> 'cancelled'
-     WHERE l.seller_id = ? AND l.status <> 'archived' GROUP BY l.id ORDER BY revenue DESC, l.views DESC LIMIT 5`, [uid]);
+     WHERE l.seller_id = ? AND l.status <> 'archived' GROUP BY l.id, l.title, l.views ORDER BY revenue DESC, l.views DESC LIMIT 5`, [uid]);
   const [[tutoring]] = await db.query(
     `SELECT COUNT(*) AS sessions, COALESCE(SUM(s.rate * TIMESTAMPDIFF(MINUTE, s.start_time, s.end_time) / 60), 0) AS earned,
        ROUND(AVG(b.tutor_rating), 2) AS avg_rating
