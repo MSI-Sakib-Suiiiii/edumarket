@@ -1,7 +1,8 @@
 const router = require('express').Router();
 const db = require('../config/db');
 const { requireAuth, optionalAuth, requireStudent, requireVerified, requireSeller } = require('../middleware/auth');
-const { upload, rel, abs, isRealPdf, removeFile } = require('../middleware/upload');
+const { upload, rel, isRealPdf, removeFile } = require('../middleware/upload');
+const storage = require('../utils/storage');
 const { countPages, buildPreview } = require('../utils/pdf');
 const { notify } = require('../utils/notify');
 const { str, num, oneOf, id, fail, pageParams, lastPage } = require('../utils/http');
@@ -175,8 +176,8 @@ router.post('/', requireAuth, requireVerified, requireStudent, requireSeller, li
     let pageCount = null;
     if (isNotes) {
       if (!file) fail(400, 'Digital notes need a PDF file.');
-      if (!isRealPdf(file.path)) fail(400, 'That file is not a valid PDF.');
-      pageCount = await countPages(file.path);
+      if (!isRealPdf(file)) fail(400, 'That file is not a valid PDF.');
+      pageCount = await countPages(file.buffer);
     } else if (file) {
       removeFile(rel(file));
     }
@@ -210,9 +211,9 @@ router.put('/:id', requireAuth, requireVerified, listingUpload, async (req, res)
     let pageCount = old.page_count;
     if (file) {
       if (!isNotes) { removeFile(rel(file)); } else {
-        if (!isRealPdf(file.path)) fail(400, 'That file is not a valid PDF.');
+        if (!isRealPdf(file)) fail(400, 'That file is not a valid PDF.');
         filePath = rel(file);
-        pageCount = await countPages(file.path);
+        pageCount = await countPages(file.buffer);
       }
     }
 
@@ -266,7 +267,9 @@ router.get('/:id/preview', async (req, res) => {
   const listingId = id(req.params.id);
   const [[l]] = await db.query('SELECT title, file_path, status FROM listings WHERE id = ?', [listingId]);
   if (!l || !l.file_path || !['approved', 'sold_out'].includes(l.status)) fail(404, 'No preview available.');
-  const pdf = await buildPreview(abs(l.file_path), l.title, 2);
+  const source = await storage.read(l.file_path);
+  if (!source) fail(404, 'No preview available.');
+  const pdf = await buildPreview(source, l.title, 2);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="preview-${listingId}.pdf"`);
   res.send(pdf);
@@ -287,7 +290,7 @@ router.get('/:id/download', requireAuth, async (req, res) => {
   }
   if (!allowed) fail(403, 'Buy these notes to unlock the download.');
   const safe = l.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'notes';
-  res.download(abs(l.file_path), `${safe}.pdf`);
+  await storage.send(res, l.file_path, { download: `${safe}.pdf` });
 });
 
 // ---------------------------------------------------------- Q&A thread

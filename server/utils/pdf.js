@@ -1,10 +1,9 @@
-const fs = require('fs');
 const { PDFDocument, StandardFonts, rgb, degrees } = require('pdf-lib');
 const PDFKit = require('pdfkit');
 
-async function countPages(fullPath) {
+async function countPages(bytes) {
   try {
-    const doc = await PDFDocument.load(fs.readFileSync(fullPath), { ignoreEncryption: true });
+    const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
     return doc.getPageCount();
   } catch {
     return null;
@@ -12,8 +11,8 @@ async function countPages(fullPath) {
 }
 
 // First N pages of a notes PDF, stamped with a diagonal watermark.
-async function buildPreview(fullPath, title, pages = 2) {
-  const src = await PDFDocument.load(fs.readFileSync(fullPath), { ignoreEncryption: true });
+async function buildPreview(bytes, title, pages = 2) {
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const out = await PDFDocument.create();
   const count = Math.min(pages, src.getPageCount());
   const copied = await out.copyPages(src, [...Array(count).keys()]);

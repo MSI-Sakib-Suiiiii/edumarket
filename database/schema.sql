@@ -288,3 +288,13 @@ CREATE TABLE file_reviews (
   CONSTRAINT fk_fr_admin   FOREIGN KEY (admin_id)   REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_fr_listing (listing_id, created_at)
 ) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------- uploads
+-- Used when FILE_STORAGE=db (the default in production). See server/utils/storage.js.
+CREATE TABLE files (
+  path        VARCHAR(255) NOT NULL PRIMARY KEY,
+  mime        VARCHAR(100) NOT NULL,
+  size        INT UNSIGNED NOT NULL,
+  data        LONGBLOB NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

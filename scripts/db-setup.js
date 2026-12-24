@@ -10,6 +10,7 @@ const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const { dbConfig, isLocalHost } = require('../server/config/dbConfig');
+const { migrate } = require('../server/utils/migrate');
 
 (async () => {
   const cfg = dbConfig({ withDatabase: false });
@@ -38,6 +39,7 @@ const { dbConfig, isLocalHost } = require('../server/config/dbConfig');
     console.log('Admin password set from ADMIN_PASSWORD.');
   }
   await conn.end();
+  await migrate({ markAllApplied: true }); // schema.sql already includes every migration
   console.log(remote ? `\nDatabase "edumarket" is ready on ${cfg.host}.` : '\nDatabase "edumarket" is ready. Start the app with: npm run dev');
 })().catch((err) => {
   console.error('\nDatabase setup failed:', err.message);

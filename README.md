@@ -177,7 +177,7 @@ The admin password `Admin@123` only works on a local copy set up with `npm run d
 The site runs on [Render](https://render.com) (free web service) with the database on [Aiven](https://aiven.io) (free MySQL). Limits of the free plans:
 
 - The site sleeps after 15 minutes without visitors. The next visit takes about a minute to load.
-- Render's disk is wiped on every restart and redeploy, so photos, PDFs and ID cards uploaded on the live site are lost then. The demo files in `storage/seed` are part of the code and always stay.
+- Render's disk is wiped on every restart and redeploy. That is why uploads (photos, PDFs, ID cards) are stored in MySQL in production instead of on disk (`FILE_STORAGE=db`, see `server/utils/storage.js`). Locally they go to `storage/`.
 
 **1. Database (Aiven)**
 1. Create a free MySQL service on Aiven.
@@ -187,7 +187,7 @@ The site runs on [Render](https://render.com) (free web service) with the databa
    DATABASE_URL=mysql://avnadmin:PASSWORD@HOST:PORT/defaultdb?ssl-mode=REQUIRED
    ADMIN_PASSWORD=a-long-password-only-you-know
    ```
-4. Run `npm run db:setup:prod`. It creates the `edumarket` database with the demo data and gives the admin account your password instead of the public demo one. **Running it again deletes everything on the live site.**
+4. Run `npm run db:setup:prod` once. It creates the `edumarket` database with the demo data and gives the admin account your password instead of the public demo one. **Running it again deletes everything on the live site.** Later schema changes go in `database/migrations/` and are applied automatically when the server starts, without touching existing data.
 
 **2. Web service (Render)**
 1. Push this repository to GitHub.
@@ -204,7 +204,8 @@ On the live site the admin logs in with `admin@edumarket.test` and the `ADMIN_PA
 ```
 edumarket/
 ├── database/
-│   ├── schema.sql            # 14 tables
+│   ├── schema.sql            # the full current schema, used for fresh installs
+│   ├── migrations/           # numbered changes, applied to existing databases at startup
 │   └── seed.sql              # demo users, courses, listings, orders, chats
 ├── public/                   # frontend served by Express
 │   ├── *.html                # one file per page
@@ -221,13 +222,13 @@ edumarket/
 │   ├── middleware/           # auth (JWT), upload (Multer)
 │   ├── routes/               # auth, listings, orders, tutoring, chat, wishlist,
 │   │                         # notifications, reports, admin, public
-│   └── utils/                # validation helpers, notifications, PDF tools
+│   └── utils/                # storage (disk or MySQL), migrations, validation, notifications, PDF tools
 ├── scripts/
 │   ├── db-setup.js           # creates the database and loads the seed
 │   ├── e2e-test.js           # end-to-end API test for every role
 │   └── make-sample-pdfs.js   # regenerates the demo notes PDFs
 ├── src/input.css             # Tailwind source and the design system components
-├── storage/                  # uploads (images are public, notes and IDs are private)
+├── storage/                  # local uploads (images are public, notes and IDs are private)
 │   └── seed/                 # demo PDFs and a demo ID card
 ├── docs/screenshots/
 ├── .env.example

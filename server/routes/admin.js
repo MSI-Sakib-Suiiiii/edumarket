@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const db = require('../config/db');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
-const { abs } = require('../middleware/upload');
+const storage = require('../utils/storage');
 const { notify } = require('../utils/notify');
 const { refreshOrderStatus } = require('./orders');
 const { str, oneOf, id, fail, pageParams, lastPage } = require('../utils/http');
@@ -51,9 +51,7 @@ router.get('/listings/:id/file', async (req, res) => {
   await notify(l.seller_id, 'review', l.status === 'pending'
     ? `An admin is checking the file for "${l.title}". It will be approved soon if it follows the seller agreement.`
     : `An admin opened the file for "${l.title}" to check it against the seller agreement.`, '/dashboard.html#listings');
-  res.set('Content-Disposition', 'inline; filename="review.pdf"');
-  res.set('Cache-Control', 'no-store');
-  res.sendFile(abs(l.file_path));
+  await storage.send(res, l.file_path, { inline: 'review.pdf' });
 });
 
 // GET /api/admin/listings/:id/file-log  - who opened this file and when
@@ -124,7 +122,7 @@ router.get('/verifications', async (req, res) => {
 router.get('/users/:id/id-card', async (req, res) => {
   const [[u]] = await db.query('SELECT id_card_path FROM users WHERE id = ?', [id(req.params.id)]);
   if (!u || !u.id_card_path) fail(404, 'No ID card uploaded.');
-  res.sendFile(abs(u.id_card_path));
+  await storage.send(res, u.id_card_path);
 });
 
 router.put('/users/:id/verify', async (req, res) => {

@@ -5,6 +5,8 @@ const express = require('express');
 const helmet = require('helmet');
 const multer = require('multer');
 const db = require('./config/db');
+const storage = require('./utils/storage');
+const { migrate } = require('./utils/migrate');
 const initSocket = require('./socket');
 
 if (process.env.NODE_ENV === 'production' && (process.env.JWT_SECRET || '').length < 32) {
@@ -37,7 +39,11 @@ app.use(express.urlencoded({ extended: false }));
 
 // ---------- static files ----------
 app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
-app.use('/media/images', express.static(path.join(ROOT, 'storage', 'images'))); // listing photos are public
+// Listing photos are public. Names are unique per upload, so browsers may cache them for a long time.
+app.get('/media/images/:name', (req, res, next) => {
+  if (!/^[\w.-]+$/.test(req.params.name)) return next();
+  storage.send(res, `images/${req.params.name}`, { cache: 'public, max-age=31536000, immutable' }).catch(next);
+});
 app.use('/vendor/chart.js', express.static(nm('chart.js/dist')));
 app.use('/vendor/fonts/fraunces', express.static(nm('@fontsource-variable/fraunces')));
 app.use('/vendor/fonts/instrument-sans', express.static(nm('@fontsource/instrument-sans')));
@@ -90,6 +96,12 @@ server.listen(PORT, async () => {
     console.log('Connected to MySQL database:', process.env.DB_NAME || 'edumarket');
   } catch (err) {
     console.warn(`Could not connect to MySQL (${err.code}). Start MySQL in XAMPP, then run: npm run db:setup`);
+    return;
+  }
+  try {
+    await migrate();
+  } catch (err) {
+    console.error('Database migration failed:', err.message);
   }
 });
 

@@ -1,26 +1,31 @@
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
-
-const STORAGE = path.join(__dirname, '..', '..', 'storage');
+const storage = require('../utils/storage');
 
 const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
-const storage = multer.diskStorage({
-  destination(req, file, cb) {
-    let dir = 'images';
-    if (file.fieldname === 'file') dir = 'notes';
-    if (file.fieldname === 'id_card') dir = 'ids';
-    const full = path.join(STORAGE, dir);
-    fs.mkdirSync(full, { recursive: true });
-    cb(null, full);
+// A multer storage engine that keeps the bytes in memory (for checks such as
+// "is this really a PDF") and saves them through utils/storage (disk or MySQL).
+const engine = {
+  _handleFile(req, file, cb) {
+    const chunks = [];
+    file.stream.on('data', (c) => chunks.push(c));
+    file.stream.on('error', cb);
+    file.stream.on('end', async () => {
+      const buffer = Buffer.concat(chunks);
+      const dir = file.fieldname === 'file' ? 'notes' : file.fieldname === 'id_card' ? 'ids' : 'images';
+      const ext = file.mimetype === 'application/pdf' ? '.pdf' : IMAGE_TYPES[file.mimetype];
+      const relPath = `${dir}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+      try {
+        await storage.save(relPath, buffer);
+        cb(null, { relPath, buffer, size: buffer.length });
+      } catch (err) { cb(err); }
+    });
   },
-  filename(req, file, cb) {
-    const ext = file.mimetype === 'application/pdf' ? '.pdf' : IMAGE_TYPES[file.mimetype];
-    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+  _removeFile(req, file, cb) {
+    storage.remove(file.relPath).then(() => cb(null), cb);
   },
-});
+};
 
 function fileFilter(req, file, cb) {
   if (file.fieldname === 'file') {
@@ -31,28 +36,16 @@ function fileFilter(req, file, cb) {
   cb(null, true);
 }
 
-const upload = multer({ storage, fileFilter, limits: { fileSize: 15 * 1024 * 1024 } });
+const upload = multer({ storage: engine, fileFilter, limits: { fileSize: 15 * 1024 * 1024 } });
 
-// Path stored in the DB, relative to /storage
-const rel = (file) => path.relative(STORAGE, file.path).split(path.sep).join('/');
-const abs = (relPath) => {
-  const full = path.resolve(STORAGE, relPath);
-  if (!full.startsWith(STORAGE + path.sep)) throw new Error('Bad path');
-  return full;
-};
+// Path stored in the DB, e.g. "notes/1790000000000-ab12cd34ef56.pdf"
+const rel = (file) => file.relPath;
 
 // Make sure an uploaded "PDF" really starts with %PDF
-function isRealPdf(fullPath) {
-  const fd = fs.openSync(fullPath, 'r');
-  const buf = Buffer.alloc(5);
-  fs.readSync(fd, buf, 0, 5, 0);
-  fs.closeSync(fd);
-  return buf.toString() === '%PDF-';
-}
+const isRealPdf = (file) => file.buffer.subarray(0, 5).toString() === '%PDF-';
 
 function removeFile(relPath) {
-  if (!relPath || relPath.startsWith('seed/')) return;
-  fs.rm(abs(relPath), { force: true }, () => {});
+  storage.remove(relPath).catch(() => {});
 }
 
-module.exports = { upload, rel, abs, isRealPdf, removeFile, STORAGE };
+module.exports = { upload, rel, isRealPdf, removeFile };
