@@ -170,6 +170,7 @@ export const ICONS = {
   book: 'M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5C4.7 20 4 19.3 4 18.5z M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z',
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   chart: 'M4 20V10 M10 20V4 M16 20v-7 M21 20H3',
+  video: 'M3 7h12v10H3z M15 10.5l6-3.5v10l-6-3.5',
 };
 
 // Replace <span data-icon="name"></span> placeholders in static HTML.

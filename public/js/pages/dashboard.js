@@ -431,7 +431,8 @@ async function renderTutoring() {
               <div class="font-semibold">${h(b.student_name)} · <span class="code-stamp">${h(b.slot.course_code)}</span></div>
               <div class="text-xs mt-1">${fmtDateTime(b.slot.start_time)} · ${h(b.slot.location)}</div>
               <div class="mt-2 flex gap-2">
-                ${toDate(b.slot.start_time) <= new Date() ? `<button class="btn btn-sm btn-primary" data-act="complete" data-b="${b.id}">Mark complete</button>` : '<span class="text-xs text-muted">Mark complete after it starts</span>'}
+                ${b.slot.mode === 'online' ? `<a class="btn btn-sm btn-primary" href="/call.html?booking=${b.id}">${icon(ICONS.video, 'w-4 h-4')} Video call</a>` : ''}
+                ${toDate(b.slot.start_time) <= new Date() ? `<button class="btn btn-sm ${b.slot.mode === 'online' ? '' : 'btn-primary'}" data-act="complete" data-b="${b.id}">Mark complete</button>` : '<span class="text-xs text-muted">Mark complete after it starts</span>'}
                 <button class="btn btn-sm btn-ghost" data-chat="${b.student_id}">${icon(ICONS.chat, 'w-4 h-4')}</button>
               </div>
             </div>`).join('') || '<p class="text-sm text-muted">None right now.</p>'}</div>`)}
@@ -495,9 +496,17 @@ function slotForm(dayKey) {
         <div><label class="label" for="sf-rate">Rate per hour (৳)</label><input id="sf-rate" name="rate" type="number" min="50" class="input" required value="300"></div>
         <div><label class="label" for="sf-mode">Mode</label><select id="sf-mode" name="mode" class="input"><option value="in_person">In person</option><option value="online">Online</option></select></div>
       </div>
-      <div><label class="label" for="sf-loc">Where</label><input id="sf-loc" name="location" class="input" required placeholder="Library discussion room 2, or Google Meet"></div>
+      <div id="sf-where"><label class="label" for="sf-loc">Where</label><input id="sf-loc" name="location" class="input" required placeholder="Library discussion room 2"></div>
+      <p id="sf-online" class="hidden text-sm bg-brand-light rounded-md px-3 py-2">Online sessions use EduMarket's built-in video room. It opens 15 minutes before the start for you and the student.</p>
       <button class="btn btn-primary w-full">Publish slot</button>
     </form>`);
+  const modeSel = m.body.querySelector('#sf-mode');
+  modeSel.addEventListener('change', () => {
+    const online = modeSel.value === 'online';
+    m.body.querySelector('#sf-where').classList.toggle('hidden', online);
+    m.body.querySelector('#sf-online').classList.toggle('hidden', !online);
+    m.body.querySelector('#sf-loc').required = !online;
+  });
   m.body.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -506,7 +515,7 @@ function slotForm(dayKey) {
     try {
       await api('/tutoring/slots', {
         method: 'POST',
-        body: { course_code: f.course_code.value, start_time: f.start_time.value, end_time: toInputDateTime(end), rate: f.rate.value, mode: f.mode.value, location: f.location.value },
+        body: { course_code: f.course_code.value, start_time: f.start_time.value, end_time: toInputDateTime(end), rate: f.rate.value, mode: f.mode.value, location: f.mode.value === 'online' ? '' : f.location.value },
       });
       m.close();
       toast('Slot published. Students can book it now.');
@@ -537,6 +546,7 @@ async function renderBookings() {
         <div class="text-xs mt-1">${fmtDateTime(b.start_time)} · ${h(b.location)} · ${money(b.rate)}/hr</div>
         ${b.tutor_rating ? `<div class="mt-2 text-sm">You rated ${stars(b.tutor_rating, 'text-[13px]')}</div>` : ''}
         <div class="mt-3 flex gap-2 flex-wrap">
+          ${b.status === 'confirmed' && b.mode === 'online' && toDate(b.end_time) > new Date(Date.now() - 30 * 60000) ? `<a class="btn btn-sm btn-primary" href="/call.html?booking=${b.id}">${icon(ICONS.video, 'w-4 h-4')} Join video call</a>` : ''}
           ${b.status === 'completed' && !b.tutor_rating ? `<button class="btn btn-sm btn-primary" data-rate="${b.id}">${icon(ICONS.star, 'w-4 h-4')} Rate tutor</button>` : ''}
           ${['requested', 'confirmed'].includes(b.status) && d > new Date() ? `<button class="btn btn-sm btn-ghost" data-cancel="${b.id}">Cancel</button>` : ''}
           <button class="btn btn-sm btn-ghost" data-chat="${b.tutor_id}">${icon(ICONS.chat, 'w-4 h-4')} Message</button>

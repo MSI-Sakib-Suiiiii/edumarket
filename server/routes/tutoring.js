@@ -59,7 +59,10 @@ router.post('/slots', requireAuth, requireVerified, requireStudent, requireSelle
   const end = dateTime(req.body.end_time, 'End time');
   const rate = num(req.body.rate, { name: 'Hourly rate', min: 50, max: 5000 });
   const mode = oneOf(req.body.mode, ['in_person', 'online'], 'Mode');
-  const location = str(req.body.location, { name: 'Location or meeting link', min: 2, max: 150 });
+  // Online sessions happen in the built-in video room (routes/calls.js).
+  const location = mode === 'online'
+    ? (str(req.body.location, { name: 'Location', max: 150, required: false }) || 'EduMarket video call')
+    : str(req.body.location, { name: 'Location', min: 2, max: 150 });
   const [c] = await db.query('SELECT code FROM courses WHERE code = ?', [course]);
   if (!c.length) fail(400, 'Pick a course from the list.');
   const [[check]] = await db.query(

@@ -54,6 +54,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/listings', require('./routes/listings'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/tutoring', require('./routes/tutoring'));
+app.use('/api/calls', require('./routes/calls').router);
 app.use('/api/wishlist', require('./routes/wishlist'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/chat', require('./routes/chat'));

@@ -48,6 +48,8 @@ function socketClient(token) {
     const ws = new WebSocket(`${BASE.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`);
     const events = [];
     const waiters = [];
+    const acks = new Map();
+    let ackId = 0;
     const timer = setTimeout(() => reject(new Error('socket timeout')), 5000);
     ws.onmessage = ({ data }) => {
       if (data.startsWith('0')) ws.send(`40${JSON.stringify({ token })}`);
@@ -57,6 +59,7 @@ function socketClient(token) {
         resolve({
           events,
           emit: (name, payload) => ws.send(`42${JSON.stringify([name, payload])}`),
+          request: (name, payload) => new Promise((res) => { const i = ackId++; acks.set(i, res); ws.send(`42${i}${JSON.stringify([name, payload])}`); }),
           waitFor: (name, ms = 3000) => new Promise((res, rej) => {
             const found = events.find((e) => e[0] === name);
             if (found) return res(found[1]);
@@ -66,7 +69,12 @@ function socketClient(token) {
           close: () => ws.close(),
         });
       } else if (data.startsWith('44')) { clearTimeout(timer); reject(new Error(`socket refused: ${data}`)); }
-      else if (data.startsWith('42')) {
+      else if (data.startsWith('43')) {
+        const m = data.slice(2).match(/^(\d+)(.*)$/);
+        const [payload] = JSON.parse(m[2]);
+        acks.get(Number(m[1]))?.(payload);
+        acks.delete(Number(m[1]));
+      } else if (data.startsWith('42')) {
         const [name, payload] = JSON.parse(data.slice(2));
         events.push([name, payload]);
         waiters.filter((w) => w.name === name).forEach((w) => w.res(payload));
@@ -336,6 +344,44 @@ async function main() {
   const tr = await get(`/api/tutoring/tutors/${done.tutor_id}/reviews`);
   check('rating shows on the tutor profile', tr.data.some((r) => r.comment === 'Explained everything clearly.'));
   check('student cancels the upcoming booking', (await put(`/api/tutoring/bookings/${book.data.id}`, { action: 'cancel' }, { token: N })).status === 200);
+
+  // ------------------------------------------------------- video tutoring
+  section('Video tutoring (WebRTC signalling)');
+  // Campus time, as the server compares slot times with NOW() in DB_TIME_ZONE (+06:00 by default).
+  const tz = (process.env.DB_TIME_ZONE || '+06:00').match(/^([+-])(\d\d):(\d\d)$/);
+  const tzMs = (tz[1] === '-' ? -1 : 1) * (Number(tz[2]) * 60 + Number(tz[3])) * 60000;
+  const campus = (ms) => new Date(Date.now() + tzMs + ms).toISOString().slice(0, 16);
+  const vslot = await post('/api/tutoring/slots', { course_code: 'CSE 221', start_time: campus(5 * 60000), end_time: campus(65 * 60000), rate: 300, mode: 'online', location: '' }, { token: R });
+  check('tutor publishes an online slot without a meeting link', vslot.status === 201, JSON.stringify(vslot.data));
+  const vbook = await post(`/api/tutoring/slots/${vslot.data.id}/book`, { note: 'Normal forms' }, { token: N });
+  const vid = vbook.data?.id;
+  check('online slot gets the built-in video room as its place', (await get('/api/tutoring/bookings', { token: N })).data.find((b) => b.id === vid)?.location === 'EduMarket video call');
+  check('room stays closed until the tutor confirms', (await get(`/api/calls/${vid}`, { token: N })).data.can_join === false);
+  await put(`/api/tutoring/bookings/${vid}`, { action: 'confirm' }, { token: R });
+  const vcall = await get(`/api/calls/${vid}`, { token: N });
+  check('room opens 15 minutes before the start for the student', vcall.data.can_join === true && vcall.data.peer.name.startsWith('Rafi') && vcall.data.ice_servers.length > 0);
+  check('tutor sees the student as the other person', (await get(`/api/calls/${vid}`, { token: R })).data.role === 'tutor');
+  check('other students cannot see the room', (await get(`/api/calls/${vid}`, { token: T })).status === 404);
+  check('in-person sessions have no video room', (await get('/api/calls/1', { token: N })).data.can_join === false);
+  const cT = await socketClient(R); // the tutor
+  const cN = await socketClient(N);
+  const cR = await socketClient(T); // a stranger
+  const j1 = await cT.request('call:join', { bookingId: vid });
+  check('tutor joins first and waits', j1.ok && j1.peerPresent === false);
+  const j2 = await cN.request('call:join', { bookingId: vid });
+  check('student joins and finds the tutor there', j2.ok && j2.peerPresent === true);
+  check('tutor is told the student joined', !!(await cT.waitFor('call:peer-joined').catch(() => null)));
+  check('a stranger cannot join the room', (await cR.request('call:join', { bookingId: vid })).ok === false);
+  cT.emit('call:signal', { bookingId: vid, description: { type: 'offer', sdp: 'test-offer' } });
+  const relayed = await cN.waitFor('call:signal').catch(() => null);
+  check('the offer is relayed to the student', relayed?.description?.sdp === 'test-offer');
+  cR.emit('call:signal', { bookingId: vid, candidate: { candidate: 'evil' } });
+  cN.events.length = 0;
+  await new Promise((r) => setTimeout(r, 400));
+  check('signals from outside the room are dropped', !cN.events.some((e) => e[0] === 'call:signal'));
+  cN.emit('call:leave');
+  check('tutor is told when the student leaves', await cT.waitFor('call:peer-left').then(() => true, () => false));
+  cT.close(); cN.close(); cR.close();
 
   // ---------------------------------------------------------- recommendations
   section('Course-based recommendations');

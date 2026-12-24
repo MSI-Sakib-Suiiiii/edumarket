@@ -42,6 +42,10 @@ EduMarket is our Web & Internet Programming Lab project at Southeast University.
 
 There are only two kinds of account: **admin** and **student**. Every student starts as a **buyer**, and only after an admin verifies the student ID card uploaded at sign-up. To **sell** items or offer **paid tutoring**, a verified student signs the seller agreement (authentic and legal items, own work, copyright, academic honesty, safe meetups) from the dashboard. The admin reviews it under **Seller requests** and approves or rejects it, and can later revoke selling rights, which hides that seller's listings. The agreement includes a separate consent that admins may open uploaded files for review. Admins open notes PDFs inside the admin panel (not as a download), every view is logged with an access log, the seller is notified each time, and a notes listing cannot be approved until its current file has been checked. Until then the student can log in and browse, but cannot buy, sell, book or offer tutoring, use the wishlist, ask questions, message other students or report. They can still read and answer messages from the admin. The admin account is created by the database seed, not through sign-up.
 
+### Standout features
+
+- **Video tutoring in the browser (WebRTC).** Every confirmed online session gets a private video room, so no Zoom or Meet link is needed. It has a camera and microphone check before joining, mute, camera off, **screen sharing** for working through problems, a countdown to the end of the session, and a "muted" indicator for the other person. Audio and video go directly between the two browsers. The server only checks that you are the tutor or the student and relays the connection setup (offer, answer, ICE candidates) over Socket.io. The room opens 15 minutes before the start and closes 30 minutes after the end. See `public/js/pages/call.js` and `server/routes/calls.js`.
+
 ### 8 new features added after faculty feedback
 
 1. **Messenger-style chat** with Socket.io: live messages, typing indicator, unread counts, REST fallback when the socket is offline. Students message each other one to one. The admin can message anyone (students cannot start a chat with the admin), create **group chats**, add or remove people, and close or reopen a chat. From a report, **Start group chat with buyer and seller** opens a dispute chat with the reporter, the other party and the admin so they can negotiate. Resolving the report posts the decision in that chat and closes it.
@@ -167,8 +171,9 @@ The admin password `Admin@123` only works on a local copy set up with `npm run d
 2. Message the seller from the listing. Log in as **Rafi** in another browser (or a private window) and reply. Messages appear live.
 3. As the admin, open **Reports**, click **Start group chat with buyer and seller** on the order dispute, and write in it. Log in as **Sadia** (buyer) or **Farhan** (seller) to see the same chat.
 4. As **Rafi**, open Dashboard → Sales and set a meetup for a hardware order. Check the charts in Overview.
-5. As **Tanvir**, add a tutoring slot. As Nusrat, book it from the Tutors page. Back as Tanvir, confirm it. Nusrat can rate the session that is already marked completed.
-6. As **Admin**, approve the pending listings, verify Mim's ID card, approve Sadia's seller request under Seller requests, and resolve the open dispute with a mock refund.
+5. **Video call:** after a fresh `npm run db:setup` there is a confirmed online session happening right now. Log in as **Tanvir** and as **Nusrat** (in another browser or a private window), open Dashboard → Tutoring or My sessions, and click **Video call** on both. On the live site, have Tanvir add an online slot starting in a few minutes, book it as Nusrat, confirm it as Tanvir, then join.
+6. As **Tanvir**, add a tutoring slot. As Nusrat, book it from the Tutors page. Back as Tanvir, confirm it. Nusrat can rate the session that is already marked completed.
+7. As **Admin**, approve the pending listings, verify Mim's ID card, approve Sadia's seller request under Seller requests, and resolve the open dispute with a mock refund.
 
 ---
 
@@ -246,6 +251,7 @@ All endpoints are under `/api`. Protected routes need `Authorization: Bearer <to
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET/PUT /auth/me`, `PUT /auth/password`, `POST /auth/id-card` |
 | Listings | `GET /listings` (filters: `q, course, dept, category, min, max, rating, seller, sort`; add `page` and `per_page` for one page plus the total), `GET /listings/:id`, `POST /listings`, `PUT /listings/:id`, `DELETE /listings/:id`, `GET /listings/:id/preview`, `GET /listings/:id/download`, `GET /listings/:id/recommendations`, `POST /listings/:id/questions`, `POST /listings/questions/:qid/answer` |
 | Orders | `POST /orders`, `GET /orders/mine`, `GET /orders/sales`, `GET /orders/seller-stats`, `GET /orders/:id/invoice`, `PUT /orders/items/:id/meetup`, `PUT /orders/items/:id/confirm`, `PUT /orders/items/:id/cancel`, `POST /orders/items/:id/review` |
+| Video calls | `GET /calls/:bookingId` (access, time window, ICE servers), plus Socket.io events `call:join`, `call:signal`, `call:peer-joined`, `call:peer-left`, `call:leave` |
 | Tutoring | `GET /tutoring/slots`, `POST /tutoring/slots`, `DELETE /tutoring/slots/:id`, `POST /tutoring/slots/:id/book`, `GET /tutoring/mine`, `GET /tutoring/bookings`, `PUT /tutoring/bookings/:id`, `POST /tutoring/bookings/:id/rate`, `GET /tutoring/tutors/:id/reviews` |
 | Chat | `GET /chat`, `POST /chat/start`, `GET /chat/:id`, `GET/POST /chat/:id/messages`; admin only: `POST /chat/groups`, `POST /chat/report/:reportId`, `POST /chat/:id/members`, `DELETE /chat/:id/members/:userId`, `PUT /chat/:id/close`. Socket.io events `chat:send`, `chat:message`, `chat:typing`, `chat:update`, `notification` |
 | Wishlist and notifications | `GET /wishlist`, `POST/DELETE /wishlist/:listingId`, `GET /notifications`, `PUT /notifications/read-all`, `PUT /notifications/:id/read` |

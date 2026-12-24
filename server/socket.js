@@ -2,7 +2,8 @@
 const { Server } = require('socket.io');
 const db = require('./config/db');
 const { loadUser } = require('./middleware/auth');
-const { setIo } = require('./utils/notify');
+const { setIo, notify } = require('./utils/notify');
+const { getCall } = require('./routes/calls');
 const { sendMessage, getConversation, memberIds } = require('./routes/chat');
 
 function initSocket(httpServer) {
@@ -14,6 +15,7 @@ function initSocket(httpServer) {
       const user = await loadUser(socket.handshake.auth?.token || '');
       if (!user || user.status !== 'active') return next(new Error('unauthorized'));
       socket.user = user;
+      socket.data.userId = user.id;
       next();
     } catch {
       next(new Error('unauthorized'));
@@ -22,6 +24,7 @@ function initSocket(httpServer) {
 
   io.on('connection', (socket) => {
     socket.join(`user:${socket.user.id}`);
+    initCalls(io, socket);
 
     socket.on('chat:send', async (data, ack) => {
       try {
@@ -48,6 +51,59 @@ function initSocket(httpServer) {
   });
 
   return io;
+}
+
+// ------------------------------------------------------------ video calls
+// Each confirmed online booking has a room "call:<bookingId>" for its tutor and
+// student. The server checks access and relays the WebRTC offer, answer and ICE
+// candidates; the audio and video go directly between the two browsers.
+const lastWaitingNotice = new Map(); // bookingId -> time, so reloads do not spam
+
+function initCalls(io, socket) {
+  const leave = () => {
+    const room = socket.data.callRoom;
+    if (!room) return;
+    socket.to(room).emit('call:peer-left');
+    socket.leave(room);
+    socket.data.callRoom = null;
+  };
+
+  socket.on('call:join', async (data, ack) => {
+    try {
+      const call = await getCall(Number(data?.bookingId), socket.user);
+      if (!call.can_join) throw new Error(call.reason);
+      const room = `call:${call.id}`;
+      if (socket.data.callRoom && socket.data.callRoom !== room) leave();
+      const others = (await io.in(room).fetchSockets()).filter((x) => x.id !== socket.id);
+      // One tab per person: an older tab of the same user leaves the room.
+      for (const old of others.filter((x) => x.data.userId === socket.user.id)) {
+        old.emit('call:replaced');
+        old.leave(room);
+        old.data.callRoom = null;
+      }
+      const peerPresent = others.some((x) => x.data.userId !== socket.user.id);
+      socket.join(room);
+      socket.data.callRoom = room;
+      socket.to(room).emit('call:peer-joined', { name: socket.user.name });
+      if (!peerPresent && Date.now() - (lastWaitingNotice.get(call.id) || 0) > 5 * 60000) {
+        lastWaitingNotice.set(call.id, Date.now());
+        await notify(call.peer.id, 'booking', `${socket.user.name} is waiting in the video room for your ${call.course_code} session.`, `/call.html?booking=${call.id}`);
+      }
+      ack?.({ ok: true, peerPresent });
+    } catch (err) {
+      ack?.({ ok: false, error: err.message });
+    }
+  });
+
+  // Offer, answer, ICE candidates and mute state, passed on to the other person in the room.
+  socket.on('call:signal', (data) => {
+    const room = socket.data.callRoom;
+    if (!room || room !== `call:${Number(data?.bookingId)}`) return;
+    socket.to(room).emit('call:signal', { description: data.description, candidate: data.candidate, state: data.state });
+  });
+
+  socket.on('call:leave', leave);
+  socket.on('disconnect', leave);
 }
 
 module.exports = initSocket;

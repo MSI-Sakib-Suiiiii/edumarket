@@ -106,21 +106,24 @@ INSERT INTO reviews (listing_id, order_item_id, reviewer_id, rating, comment, cr
 -- --------------------------------------------------------- tutoring
 INSERT INTO tutoring_slots (id, tutor_id, course_code, start_time, end_time, rate, mode, location, status, created_at) VALUES
 (1, 4, 'CSE 211',  DATE(NOW()) + INTERVAL 1 DAY + INTERVAL 15 HOUR, DATE(NOW()) + INTERVAL 1 DAY + INTERVAL 16 HOUR, 300.00, 'in_person', 'Library discussion room 2', 'open', NOW() - INTERVAL 3 DAY),
-(2, 4, 'CSE 211',  DATE(NOW()) + INTERVAL 2 DAY + INTERVAL 17 HOUR, DATE(NOW()) + INTERVAL 2 DAY + INTERVAL 18 HOUR, 300.00, 'online', 'Google Meet (link shared after confirm)', 'open', NOW() - INTERVAL 3 DAY),
+(2, 4, 'CSE 211',  DATE(NOW()) + INTERVAL 2 DAY + INTERVAL 17 HOUR, DATE(NOW()) + INTERVAL 2 DAY + INTERVAL 18 HOUR, 300.00, 'online', 'EduMarket video call', 'open', NOW() - INTERVAL 3 DAY),
 (3, 4, 'CSE 4111', DATE(NOW()) + INTERVAL 3 DAY + INTERVAL 16 HOUR, DATE(NOW()) + INTERVAL 3 DAY + INTERVAL 17 HOUR, 350.00, 'in_person', 'Lab 501, 5th floor', 'booked', NOW() - INTERVAL 3 DAY),
 (4, 2, 'CSE 221',  DATE(NOW()) + INTERVAL 2 DAY + INTERVAL 14 HOUR, DATE(NOW()) + INTERVAL 2 DAY + INTERVAL 15 HOUR, 250.00, 'in_person', 'Cafeteria, 2nd floor', 'open', NOW() - INTERVAL 2 DAY),
-(5, 2, 'CSE 221',  DATE(NOW()) + INTERVAL 4 DAY + INTERVAL 11 HOUR, DATE(NOW()) + INTERVAL 4 DAY + INTERVAL 12 HOUR, 250.00, 'online', 'Zoom', 'open', NOW() - INTERVAL 2 DAY),
+(5, 2, 'CSE 221',  DATE(NOW()) + INTERVAL 4 DAY + INTERVAL 11 HOUR, DATE(NOW()) + INTERVAL 4 DAY + INTERVAL 12 HOUR, 250.00, 'online', 'EduMarket video call', 'open', NOW() - INTERVAL 2 DAY),
 (6, 4, 'CSE 381',  DATE(NOW()) + INTERVAL 5 DAY + INTERVAL 15 HOUR, DATE(NOW()) + INTERVAL 5 DAY + INTERVAL 16 HOUR + INTERVAL 30 MINUTE, 350.00, 'in_person', 'Embedded lab', 'open', NOW() - INTERVAL 1 DAY),
 (7, 4, 'CSE 211',  DATE(NOW()) - INTERVAL 6 DAY + INTERVAL 15 HOUR, DATE(NOW()) - INTERVAL 6 DAY + INTERVAL 16 HOUR, 300.00, 'in_person', 'Library discussion room 2', 'booked', NOW() - INTERVAL 10 DAY),
 (8, 2, 'CSE 281',  DATE(NOW()) - INTERVAL 3 DAY + INTERVAL 12 HOUR, DATE(NOW()) - INTERVAL 3 DAY + INTERVAL 13 HOUR, 250.00, 'in_person', 'Room 703', 'booked', NOW() - INTERVAL 8 DAY),
-(9, 4, 'CSE 4111', DATE(NOW()) + INTERVAL 1 DAY + INTERVAL 18 HOUR, DATE(NOW()) + INTERVAL 1 DAY + INTERVAL 19 HOUR, 350.00, 'online', 'Google Meet', 'booked', NOW() - INTERVAL 4 DAY),
-(10, 2, 'CSE 221', DATE(NOW()) + INTERVAL 6 DAY + INTERVAL 10 HOUR, DATE(NOW()) + INTERVAL 6 DAY + INTERVAL 11 HOUR, 250.00, 'in_person', 'Library discussion room 1', 'open', NOW() - INTERVAL 1 DAY);
+(9, 4, 'CSE 4111', DATE(NOW()) + INTERVAL 1 DAY + INTERVAL 18 HOUR, DATE(NOW()) + INTERVAL 1 DAY + INTERVAL 19 HOUR, 350.00, 'online', 'EduMarket video call', 'booked', NOW() - INTERVAL 4 DAY),
+(10, 2, 'CSE 221', DATE(NOW()) + INTERVAL 6 DAY + INTERVAL 10 HOUR, DATE(NOW()) + INTERVAL 6 DAY + INTERVAL 11 HOUR, 250.00, 'in_person', 'Library discussion room 1', 'open', NOW() - INTERVAL 1 DAY),
+-- happening right now, so the video room can be tried straight after db:setup (Tanvir and Nusrat)
+(11, 4, 'CSE 211', NOW() - INTERVAL 5 MINUTE, NOW() + INTERVAL 55 MINUTE, 300.00, 'online', 'EduMarket video call', 'booked', NOW() - INTERVAL 2 DAY);
 
 INSERT INTO tutoring_bookings (id, slot_id, student_id, note, status, tutor_rating, tutor_feedback, rated_at, created_at) VALUES
 (1, 3, 3, 'Need help with the PCA derivation before the CT.', 'requested', NULL, NULL, NULL, NOW() - INTERVAL 1 DAY),
 (2, 7, 7, 'Dynamic programming, especially knapsack.', 'completed', 5, 'Explained DP really clearly with drawings. Highly recommend.', NOW() - INTERVAL 5 DAY, NOW() - INTERVAL 9 DAY),
 (3, 8, 3, 'DFA minimization.', 'completed', NULL, NULL, NULL, NOW() - INTERVAL 7 DAY),
-(4, 9, 7, 'Logistic regression and gradient descent.', 'confirmed', NULL, NULL, NULL, NOW() - INTERVAL 3 DAY);
+(4, 9, 7, 'Logistic regression and gradient descent.', 'confirmed', NULL, NULL, NULL, NOW() - INTERVAL 3 DAY),
+(5, 11, 3, 'Recurrence trees, I keep getting the levels wrong.', 'confirmed', NULL, NULL, NULL, NOW() - INTERVAL 2 DAY);
 
 -- ------------------------------------------------------------- wishlist
 INSERT INTO wishlist (user_id, listing_id, created_at) VALUES
