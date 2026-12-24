@@ -45,6 +45,7 @@ app.get('/media/images/:name', (req, res, next) => {
   storage.send(res, `images/${req.params.name}`, { cache: 'public, max-age=31536000, immutable' }).catch(next);
 });
 app.use('/vendor/chart.js', express.static(nm('chart.js/dist')));
+app.use('/vendor/jsqr', express.static(nm('jsqr/dist')));
 app.use('/vendor/fonts/fraunces', express.static(nm('@fontsource-variable/fraunces')));
 app.use('/vendor/fonts/instrument-sans', express.static(nm('@fontsource/instrument-sans')));
 app.use('/vendor/fonts/plex-mono', express.static(nm('@fontsource/ibm-plex-mono')));

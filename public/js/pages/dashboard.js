@@ -153,8 +153,9 @@ async function renderOrders() {
     try {
       if (d.invoice) await downloadFile(`/orders/${d.invoice}/invoice`, `EduMarket-Invoice-${d.invoice}.pdf`);
       if (d.download) await downloadFile(`/listings/${d.download}/download`, `${find(Number(d.item)).title_snapshot}.pdf`);
+      if (d.qr) return handoverQr(find(Number(d.qr)));
       if (d.confirm) {
-        if (!confirm('Confirm that you received this item? This completes the sale.')) return;
+        if (!confirm('Confirm that you received this item without the seller scanning your QR? This completes the sale.')) return;
         await api(`/orders/items/${d.confirm}/confirm`, { method: 'PUT' });
         toast('Meetup confirmed. You can review the item now.');
         route();
@@ -172,6 +173,39 @@ async function renderOrders() {
   };
 }
 
+const HANDOVER = {
+  qr_scan: '✓ Handed over: the seller scanned your QR at the meetup',
+  code: '✓ Handed over: the seller entered your handover code',
+  buyer_button: '✓ You confirmed receiving it',
+};
+
+// The buyer shows this at the meetup. The page checks every few seconds and
+// turns green as soon as the seller has scanned it.
+async function handoverQr(it) {
+  let data;
+  try { data = await api(`/orders/items/${it.id}/handover`); } catch (err) { toast(err.message, 'error'); return; }
+  const m = modal('Your handover QR', `
+    <div class="text-center">
+      <p class="text-sm text-muted">Show this to <b>${h(it.seller_name)}</b> when you have checked <b>${h(it.title_snapshot)}</b>. When they scan it, the sale completes.</p>
+      <div id="qr-box" class="mx-auto mt-4 w-64 max-w-full p-3 bg-white border border-gray-200 rounded-xl">${data.svg}</div>
+      <p class="mt-3 text-xs text-muted">No camera? They can type this code instead:</p>
+      <p class="font-mono text-2xl font-semibold tracking-[0.2em]">${h(data.code.slice(0, 4))}-${h(data.code.slice(4))}</p>
+      <p class="mt-4 text-xs text-muted">Only show it once you have the item. Anyone with this code can complete the sale.</p>
+    </div>`);
+  const poll = setInterval(async () => {
+    if (!document.body.contains(m.el)) { clearInterval(poll); return; }
+    const now = await api(`/orders/items/${it.id}/handover`).catch(() => null);
+    if (now?.status !== 'meetup_confirmed') return;
+    clearInterval(poll);
+    m.body.innerHTML = `<div class="text-center py-6">
+      <span class="mx-auto w-16 h-16 rounded-full bg-green-100 text-green-700 grid place-items-center">${icon(ICONS.check, 'w-8 h-8')}</span>
+      <p class="mt-4 font-semibold">Handover complete</p>
+      <p class="text-sm text-muted mt-1">${h(it.seller_name)} scanned your code. You can review the item now.</p>
+    </div>`;
+    route();
+  }, 3000);
+}
+
 function orderItemRow(it) {
   const cat = CATEGORY[it.category];
   let action = '';
@@ -179,7 +213,8 @@ function orderItemRow(it) {
     action = `<button class="btn btn-sm btn-primary" data-download="${it.listing_id}" data-item="${it.id}">${icon(ICONS.download, 'w-4 h-4')} Download</button>`;
   } else if (it.status === 'awaiting_meetup') {
     action = it.meetup_location
-      ? `<button class="btn btn-sm btn-primary" data-confirm="${it.id}">${icon(ICONS.check, 'w-4 h-4')} I got it</button>`
+      ? `<button class="btn btn-sm btn-primary" data-qr="${it.id}">${icon(ICONS.qr, 'w-4 h-4')} Show handover QR</button>
+         <button class="btn btn-sm btn-ghost" data-confirm="${it.id}" title="Confirm without the seller scanning">I got it</button>`
       : '<span class="text-xs text-muted">Waiting for the seller to set a meetup</span>';
     action += ` <button class="btn btn-sm btn-ghost" data-cancel-item="${it.id}">Cancel</button>`;
   }
@@ -195,6 +230,7 @@ function orderItemRow(it) {
           ${it.dispute_status ? `<span class="chip bg-red-50 text-red-700 border-red-200">Dispute ${h(it.dispute_status)}</span>` : ''}
         </div>
         ${it.meetup_location && it.status === 'awaiting_meetup' ? `<div class="mt-2 inline-flex items-center gap-2 text-sm bg-amber-50 border border-gray-200 rounded-lg px-2.5 py-1">${icon(ICONS.pin, 'w-4 h-4')} ${h(it.meetup_location)} · ${fmtDateTime(it.meetup_time)}</div>` : ''}
+        ${it.handover_method ? `<div class="mt-1 text-xs text-muted">${HANDOVER[it.handover_method]}</div>` : ''}
         ${it.my_rating ? `<div class="mt-1 text-xs">Your review: ${stars(it.my_rating, 'text-[13px]')}</div>` : ''}
       </div>
       <div class="flex flex-wrap items-center gap-2 md:justify-end">
@@ -248,10 +284,11 @@ async function renderSales() {
               <td><a href="/listing.html?id=${s.listing_id}" class="font-semibold hover:underline">${h(s.title_snapshot)}</a>
                 <div class="text-xs text-muted">#${s.order_id} · ${fmtDate(s.created_at)} · ${money(s.price * s.qty)}${s.qty > 1 ? ` ×${s.qty}` : ''}</div></td>
               <td>${h(s.buyer_name)}</td>
-              <td>${statusChip(s.status)}${s.dispute_status ? `<div class="mt-1"><span class="chip bg-red-50 text-red-700 border-red-200">Dispute ${h(s.dispute_status)}</span></div>` : ''}</td>
+              <td>${statusChip(s.status)}${s.handover_method ? `<div class="text-[11px] text-muted mt-1">${{ qr_scan: 'QR scanned', code: 'Code entered', buyer_button: 'Buyer confirmed' }[s.handover_method]}</div>` : ''}${s.dispute_status ? `<div class="mt-1"><span class="chip bg-red-50 text-red-700 border-red-200">Dispute ${h(s.dispute_status)}</span></div>` : ''}</td>
               <td class="text-xs">${s.fulfillment === 'digital' ? '<span class="text-muted">Instant PDF</span>' : s.meetup_location ? `${h(s.meetup_location)}<br><span class="">${fmtDateTime(s.meetup_time)}</span>` : '<span class="text-red-600 font-semibold">Not set yet</span>'}</td>
               <td class="text-right whitespace-nowrap">
-                ${s.status === 'awaiting_meetup' ? `<button class="btn btn-sm btn-primary" data-meetup="${s.id}">${icon(ICONS.pin, 'w-4 h-4')} ${s.meetup_location ? 'Change' : 'Set'} meetup</button>
+                ${s.status === 'awaiting_meetup' && s.meetup_location ? `<a class="btn btn-sm btn-primary" href="/handover.html?i=${s.id}">${icon(ICONS.qr, 'w-4 h-4')} Scan buyer's QR</a>` : ''}
+                ${s.status === 'awaiting_meetup' ? `<button class="btn btn-sm ${s.meetup_location ? '' : 'btn-primary'}" data-meetup="${s.id}">${icon(ICONS.pin, 'w-4 h-4')} ${s.meetup_location ? 'Change' : 'Set'} meetup</button>
                   <button class="btn btn-sm btn-ghost" data-cancel-item="${s.id}">Cancel</button>` : ''}
                 <button class="btn btn-sm btn-ghost" data-chat="${s.buyer_id}" data-listing="${s.listing_id}" title="Message buyer">${icon(ICONS.chat, 'w-4 h-4')}</button>
               </td>

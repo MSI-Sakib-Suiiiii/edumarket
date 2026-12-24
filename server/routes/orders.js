@@ -4,9 +4,16 @@ const db = require('../config/db');
 const { requireAuth, requireStudent, requireVerified } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
 const { streamInvoice } = require('../utils/pdf');
+const QRCode = require('qrcode');
+const { rateLimit } = require('express-rate-limit');
 const { str, num, oneOf, id, fail, dateTime } = require('../utils/http');
 
 const PAY_METHODS = ['bkash', 'nagad', 'card', 'cash'];
+
+// The handover code is a secret between the buyer and the server.
+const hideCode = (row) => { delete row.handover_code; return row; };
+// Wrong codes are limited so they cannot be guessed.
+const handoverLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, message: { error: 'Too many wrong codes. Try again in a few minutes.' } });
 
 // POST /api/orders  - mock checkout for the whole cart
 // body: { items: [{ listing_id, qty }], payment_method, payer_phone }
@@ -89,6 +96,7 @@ router.get('/mine', requireAuth, async (req, res) => {
        (SELECT rp.status FROM reports rp WHERE rp.target_type = 'order_item' AND rp.target_id = oi.id ORDER BY rp.id DESC LIMIT 1) AS dispute_status
      FROM order_items oi JOIN users u ON u.id = oi.seller_id JOIN listings l ON l.id = oi.listing_id
      WHERE oi.order_id IN (?) ORDER BY oi.id`, [orders.map((o) => o.id)]);
+  items.forEach(hideCode);
   orders.forEach((o) => { o.items = items.filter((i) => i.order_id === o.id); });
   res.json(orders);
 });
@@ -100,7 +108,7 @@ router.get('/sales', requireAuth, async (req, res) => {
        (SELECT rp.status FROM reports rp WHERE rp.target_type = 'order_item' AND rp.target_id = oi.id ORDER BY rp.id DESC LIMIT 1) AS dispute_status
      FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN users u ON u.id = o.buyer_id
      WHERE oi.seller_id = ? ORDER BY o.created_at DESC`, [req.user.id]);
-  res.json(rows);
+  res.json(rows.map(hideCode)); // the seller must never see the buyer's handover code
 });
 
 // GET /api/orders/seller-stats  - data for the seller dashboard charts
@@ -190,9 +198,65 @@ router.put('/items/:id/confirm', requireAuth, requireVerified, async (req, res) 
   if (item.buyer_id !== req.user.id) fail(403, 'Only the buyer can confirm the meetup.');
   if (item.status !== 'awaiting_meetup') fail(400, 'This item is not waiting for a meetup.');
   if (!item.meetup_location) fail(400, 'The seller has not set a meetup yet.');
-  await db.query("UPDATE order_items SET status = 'meetup_confirmed', confirmed_at = NOW() WHERE id = ?", [item.id]);
+  await db.query("UPDATE order_items SET status = 'meetup_confirmed', confirmed_at = NOW(), handover_method = 'buyer_button' WHERE id = ?", [item.id]);
   await refreshOrderStatus(item.order_id);
   await notify(item.seller_id, 'meetup', `The buyer confirmed receiving "${item.title_snapshot}". Sale complete.`, '/dashboard.html#sales');
+  res.json({ ok: true });
+});
+
+// ------------------------------------------------------------ QR handover
+// At the meetup the buyer shows a QR code holding a one-time code. When the
+// seller scans it (or types the code), the server knows they met and that the
+// buyer agreed to hand over, and the sale completes. The QR is a normal link,
+// so a phone's own camera app can scan it too.
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I to misread
+const newCode = () => Array.from(crypto.randomBytes(8), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+const sameCode = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const scanUrl = (req, item) => `${req.protocol}://${req.get('host')}/handover.html?i=${item.id}&c=${item.handover_code}`;
+
+// GET /api/orders/items/:id/handover  - buyer: the QR to show at the meetup (and whether it was scanned)
+router.get('/items/:id/handover', requireAuth, requireVerified, async (req, res) => {
+  const item = await loadItem(id(req.params.id));
+  if (item.buyer_id !== req.user.id) fail(403, 'Only the buyer has the handover code.');
+  if (item.fulfillment !== 'meetup') fail(400, 'Digital items have no meetup.');
+  res.set('Cache-Control', 'no-store');
+  if (item.status === 'meetup_confirmed') return res.json({ status: item.status, method: item.handover_method, confirmed_at: item.confirmed_at });
+  if (item.status !== 'awaiting_meetup') fail(400, 'This item is not waiting for a meetup.');
+  if (!item.meetup_location) fail(400, 'The seller has not set a meetup yet.');
+  if (!item.handover_code) {
+    // Two tabs asking at once must end up with the same code.
+    await db.query('UPDATE order_items SET handover_code = ? WHERE id = ? AND handover_code IS NULL', [newCode(), item.id]);
+    [[{ handover_code: item.handover_code }]] = await db.query('SELECT handover_code FROM order_items WHERE id = ?', [item.id]);
+  }
+  const url = scanUrl(req, item);
+  const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111827', light: '#ffffff' } });
+  res.json({ status: item.status, code: item.handover_code, url, svg });
+});
+
+// GET /api/orders/items/:id/handover-info  - what is being handed over, to whom (for the scan page)
+router.get('/items/:id/handover-info', requireAuth, async (req, res) => {
+  const item = await loadItem(id(req.params.id));
+  const isSeller = item.seller_id === req.user.id;
+  if (!isSeller && item.buyer_id !== req.user.id) fail(404, 'Order item not found.');
+  const [[buyer]] = await db.query('SELECT name FROM users WHERE id = ?', [item.buyer_id]);
+  res.json({
+    id: item.id, title: item.title_snapshot, qty: item.qty, buyer_name: buyer.name, role: isSeller ? 'seller' : 'buyer',
+    status: item.status, meetup_location: item.meetup_location, meetup_time: item.meetup_time, method: item.handover_method,
+  });
+});
+
+// POST /api/orders/items/:id/handover  { code, via: 'qr_scan' | 'code' }  - seller scanned the buyer's QR
+router.post('/items/:id/handover', requireAuth, requireVerified, handoverLimiter, async (req, res) => {
+  const item = await loadItem(id(req.params.id));
+  if (item.seller_id !== req.user.id) fail(403, 'Only the seller scans the buyer\'s code.');
+  if (item.status === 'meetup_confirmed') fail(400, 'This handover is already complete.');
+  if (item.status !== 'awaiting_meetup') fail(400, 'This item is not waiting for a meetup.');
+  const code = String(req.body.code || '').trim().toUpperCase();
+  if (!item.handover_code || !sameCode(code, item.handover_code)) fail(400, 'That code does not match. Ask the buyer to open the handover QR again.');
+  const via = req.body.via === 'code' ? 'code' : 'qr_scan';
+  await db.query("UPDATE order_items SET status = 'meetup_confirmed', confirmed_at = NOW(), handover_method = ? WHERE id = ? AND status = 'awaiting_meetup'", [via, item.id]);
+  await refreshOrderStatus(item.order_id);
+  await notify(item.buyer_id, 'meetup', `Handover confirmed: ${req.user.name} scanned your code for "${item.title_snapshot}". Leave a review when you can.`, '/dashboard.html#orders');
   res.json({ ok: true });
 });
 

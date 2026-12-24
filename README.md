@@ -45,6 +45,7 @@ There are only two kinds of account: **admin** and **student**. Every student st
 ### Standout features
 
 - **Video tutoring in the browser (WebRTC).** Every confirmed online session gets a private video room, so no Zoom or Meet link is needed. It has a camera and microphone check before joining, mute, camera off, **screen sharing** for working through problems, a countdown to the end of the session, and a "muted" indicator for the other person. Audio and video go directly between the two browsers. The server only checks that you are the tutor or the student and relays the connection setup (offer, answer, ICE candidates) over Socket.io. The room opens 15 minutes before the start and closes 30 minutes after the end. See `public/js/pages/call.js` and `server/routes/calls.js`.
+- **QR code meetup handover.** For physical items, the buyer opens **Show handover QR** at the meetup. The seller scans it with EduMarket's in-page scanner (camera + the browser's BarcodeDetector, or jsQR where that is missing) or with any phone camera app, because the QR is a link to the scan page. That proves the two met and that the buyer agreed to the handover, and it completes the sale. The buyer's screen turns green when it is scanned. The 8-character one-time code is never sent to the seller, wrong codes are rate-limited, and how each handover was confirmed (QR scan, typed code or buyer button) is stored for disputes. See `public/js/pages/handover.js` and the handover routes in `server/routes/orders.js`.
 
 ### 8 new features added after faculty feedback
 
@@ -168,12 +169,13 @@ The admin password `Admin@123` only works on a local copy set up with `npm run d
 ### A quick demo script
 
 1. Log in as **Nusrat**, open a notes listing, view the free preview, add to cart and check out with bKash (use any number like `01711000000`). Download the PDF and the invoice.
-2. Message the seller from the listing. Log in as **Rafi** in another browser (or a private window) and reply. Messages appear live.
-3. As the admin, open **Reports**, click **Start group chat with buyer and seller** on the order dispute, and write in it. Log in as **Sadia** (buyer) or **Farhan** (seller) to see the same chat.
-4. As **Rafi**, open Dashboard → Sales and set a meetup for a hardware order. Check the charts in Overview.
-5. **Video call:** after a fresh `npm run db:setup` there is a confirmed online session happening right now. Log in as **Tanvir** and as **Nusrat** (in another browser or a private window), open Dashboard → Tutoring or My sessions, and click **Video call** on both. On the live site, have Tanvir add an online slot starting in a few minutes, book it as Nusrat, confirm it as Tanvir, then join.
-6. As **Tanvir**, add a tutoring slot. As Nusrat, book it from the Tutors page. Back as Tanvir, confirm it. Nusrat can rate the session that is already marked completed.
-7. As **Admin**, approve the pending listings, verify Mim's ID card, approve Sadia's seller request under Seller requests, and resolve the open dispute with a mock refund.
+2. **QR handover:** as **Nusrat**, open My orders and click **Show handover QR** on the multimeter. As **Rafi** on a phone (or a second browser with a webcam), open Sales → **Scan buyer's QR** and point the camera at it, or type the code shown under the QR.
+3. Message the seller from the listing. Log in as **Rafi** in another browser (or a private window) and reply. Messages appear live.
+4. As the admin, open **Reports**, click **Start group chat with buyer and seller** on the order dispute, and write in it. Log in as **Sadia** (buyer) or **Farhan** (seller) to see the same chat.
+5. As **Rafi**, open Dashboard → Sales and set a meetup for a hardware order. Check the charts in Overview.
+6. **Video call:** after a fresh `npm run db:setup` there is a confirmed online session happening right now. Log in as **Tanvir** and as **Nusrat** (in another browser or a private window), open Dashboard → Tutoring or My sessions, and click **Video call** on both. On the live site, have Tanvir add an online slot starting in a few minutes, book it as Nusrat, confirm it as Tanvir, then join.
+7. As **Tanvir**, add a tutoring slot. As Nusrat, book it from the Tutors page. Back as Tanvir, confirm it. Nusrat can rate the session that is already marked completed.
+8. As **Admin**, approve the pending listings, verify Mim's ID card, approve Sadia's seller request under Seller requests, and resolve the open dispute with a mock refund.
 
 ---
 
@@ -250,7 +252,7 @@ All endpoints are under `/api`. Protected routes need `Authorization: Bearer <to
 | --- | --- |
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET/PUT /auth/me`, `PUT /auth/password`, `POST /auth/id-card` |
 | Listings | `GET /listings` (filters: `q, course, dept, category, min, max, rating, seller, sort`; add `page` and `per_page` for one page plus the total), `GET /listings/:id`, `POST /listings`, `PUT /listings/:id`, `DELETE /listings/:id`, `GET /listings/:id/preview`, `GET /listings/:id/download`, `GET /listings/:id/recommendations`, `POST /listings/:id/questions`, `POST /listings/questions/:qid/answer` |
-| Orders | `POST /orders`, `GET /orders/mine`, `GET /orders/sales`, `GET /orders/seller-stats`, `GET /orders/:id/invoice`, `PUT /orders/items/:id/meetup`, `PUT /orders/items/:id/confirm`, `PUT /orders/items/:id/cancel`, `POST /orders/items/:id/review` |
+| Orders | `POST /orders`, `GET /orders/mine`, `GET /orders/sales`, `GET /orders/seller-stats`, `GET /orders/:id/invoice`, `PUT /orders/items/:id/meetup`, `PUT /orders/items/:id/confirm`, `GET /orders/items/:id/handover` (buyer QR), `GET /orders/items/:id/handover-info`, `POST /orders/items/:id/handover` (seller scan), `PUT /orders/items/:id/cancel`, `POST /orders/items/:id/review` |
 | Video calls | `GET /calls/:bookingId` (access, time window, ICE servers), plus Socket.io events `call:join`, `call:signal`, `call:peer-joined`, `call:peer-left`, `call:leave` |
 | Tutoring | `GET /tutoring/slots`, `POST /tutoring/slots`, `DELETE /tutoring/slots/:id`, `POST /tutoring/slots/:id/book`, `GET /tutoring/mine`, `GET /tutoring/bookings`, `PUT /tutoring/bookings/:id`, `POST /tutoring/bookings/:id/rate`, `GET /tutoring/tutors/:id/reviews` |
 | Chat | `GET /chat`, `POST /chat/start`, `GET /chat/:id`, `GET/POST /chat/:id/messages`; admin only: `POST /chat/groups`, `POST /chat/report/:reportId`, `POST /chat/:id/members`, `DELETE /chat/:id/members/:userId`, `PUT /chat/:id/close`. Socket.io events `chat:send`, `chat:message`, `chat:typing`, `chat:update`, `notification` |

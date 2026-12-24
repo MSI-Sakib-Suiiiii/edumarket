@@ -171,6 +171,7 @@ export const ICONS = {
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   chart: 'M4 20V10 M10 20V4 M16 20v-7 M21 20H3',
   video: 'M3 7h12v10H3z M15 10.5l6-3.5v10l-6-3.5',
+  qr: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2 M14 18h2 M18 18h2v2h-2z M20 14v2',
 };
 
 // Replace <span data-icon="name"></span> placeholders in static HTML.

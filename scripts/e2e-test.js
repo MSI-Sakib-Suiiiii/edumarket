@@ -244,6 +244,23 @@ async function main() {
   const when = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16);
   check('seller sets the meetup', (await put(`/api/orders/items/${meetup.id}/meetup`, { location: 'Library gate', time: when }, { token: R })).status === 200);
   check('buyer confirms the meetup', (await put(`/api/orders/items/${meetup.id}/confirm`, {}, { token: N })).status === 200);
+
+  section('QR code meetup handover');
+  // Seed item 11: Nusrat bought a multimeter from Rafi, and the meetup is already set.
+  check('seller cannot fetch the buyer\'s handover QR', (await get('/api/orders/items/11/handover', { token: R })).status === 403);
+  const qr = await get('/api/orders/items/11/handover', { token: N });
+  check('buyer gets a QR (SVG) and an 8-character code', qr.status === 200 && /^<svg/.test(qr.data.svg) && /^[A-Z2-9]{8}$/.test(qr.data.code));
+  check('the QR is a link to the scan page for this item', qr.data.url.endsWith(`/handover.html?i=11&c=${qr.data.code}`));
+  check('asking again gives the same code', (await get('/api/orders/items/11/handover', { token: N })).data.code === qr.data.code);
+  check('the code never appears in the seller\'s sales list', (await get('/api/orders/sales', { token: R })).data.every((x) => !('handover_code' in x)));
+  check('the code is not in the buyer\'s order list either', (await get('/api/orders/mine', { token: N })).data.flatMap((o) => o.items).every((x) => !('handover_code' in x)));
+  check('a wrong code is refused', (await post('/api/orders/items/11/handover', { code: 'AAAAAAAA' }, { token: R })).status === 400);
+  check('the buyer cannot confirm with their own code', (await post('/api/orders/items/11/handover', { code: qr.data.code }, { token: N })).status === 403);
+  check('seller scans the right code', (await post('/api/orders/items/11/handover', { code: qr.data.code.toLowerCase(), via: 'qr_scan' }, { token: R })).status === 200);
+  const handed = (await get('/api/orders/sales', { token: R })).data.find((x) => x.id === 11);
+  check('the sale is complete and recorded as a QR scan', handed.status === 'meetup_confirmed' && handed.handover_method === 'qr_scan');
+  check('the same code cannot be used twice', (await post('/api/orders/items/11/handover', { code: qr.data.code }, { token: R })).status === 400);
+  check('buyer is told the handover happened', (await get('/api/notifications', { token: N })).data.items.some((x) => x.message.startsWith('Handover confirmed')));
   const after = (await get('/api/orders/mine', { token: N })).data.find((x) => x.id === order.data.order_id);
   check('order completed after all items are done', after.status === 'completed');
   check('buyer reviews the notes', (await post(`/api/orders/items/${digital.id}/review`, { rating: 5, comment: 'Clear and short, great for revision.' }, { token: N })).status === 201);

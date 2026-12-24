@@ -107,6 +107,8 @@ CREATE TABLE order_items (
   meetup_location  VARCHAR(150) NULL,
   meetup_time      DATETIME NULL,
   confirmed_at     DATETIME NULL,
+  handover_code    CHAR(8) NULL,  -- one-time code in the buyer's handover QR
+  handover_method  ENUM('qr_scan','code','buyer_button') NULL,  -- how the meetup was confirmed
   CONSTRAINT fk_oi_order   FOREIGN KEY (order_id)   REFERENCES orders(id)   ON DELETE CASCADE,
   CONSTRAINT fk_oi_listing FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE,
   CONSTRAINT fk_oi_seller  FOREIGN KEY (seller_id)  REFERENCES users(id)    ON DELETE CASCADE,
