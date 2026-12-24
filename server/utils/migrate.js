@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
-const { dbConfig } = require('../config/dbConfig');
+const { dbConfig, setTimeZone } = require('../config/dbConfig');
 
 const DIR = path.join(__dirname, '..', '..', 'database', 'migrations');
 const list = () => fs.readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
@@ -16,6 +16,7 @@ const TABLE = `CREATE TABLE IF NOT EXISTS schema_migrations (
 async function migrate({ markAllApplied = false, log = console.log } = {}) {
   const conn = await mysql.createConnection({ ...dbConfig(), multipleStatements: true });
   try {
+    await setTimeZone(conn);
     await conn.query(TABLE);
     const [rows] = await conn.query('SELECT name FROM schema_migrations');
     const done = new Set(rows.map((r) => r.name));

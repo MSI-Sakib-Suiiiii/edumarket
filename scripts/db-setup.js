@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
-const { dbConfig, isLocalHost } = require('../server/config/dbConfig');
+const { dbConfig, isLocalHost, setTimeZone } = require('../server/config/dbConfig');
 const { migrate } = require('../server/utils/migrate');
 
 (async () => {
@@ -28,6 +28,7 @@ const { migrate } = require('../server/utils/migrate');
   }
 
   const conn = await mysql.createConnection({ ...cfg, multipleStatements: true });
+  await setTimeZone(conn); // demo dates are relative to NOW() in campus time
   for (const file of ['schema.sql', 'seed.sql']) {
     const sql = fs.readFileSync(path.join(__dirname, '..', 'database', file), 'utf8');
     process.stdout.write(`Running ${file} ... `);

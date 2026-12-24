@@ -23,6 +23,11 @@ function dbConfig({ withDatabase = true } = {}) {
   return cfg;
 }
 
+// Dates are stored and shown as campus time. Hosted MySQL runs in UTC, so every
+// connection is switched to this offset (Bangladesh by default).
+const TIME_ZONE = process.env.DB_TIME_ZONE || '+06:00';
+const setTimeZone = (conn) => conn.query('SET time_zone = ?', [TIME_ZONE]);
+
 const isLocalHost = (host) => ['localhost', '127.0.0.1', '::1'].includes(host);
 
-module.exports = { dbConfig, isLocalHost };
+module.exports = { dbConfig, isLocalHost, setTimeZone, TIME_ZONE };
