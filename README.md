@@ -1,5 +1,7 @@
 # EduMarket
 
+[![Tests](https://github.com/MSI-Sakib-Suiiiii/edumarket/actions/workflows/tests.yml/badge.svg)](https://github.com/MSI-Sakib-Suiiiii/edumarket/actions/workflows/tests.yml) [![Live site](https://img.shields.io/badge/live-edumarket--l3ck.onrender.com-2563EB)](https://edumarket-l3ck.onrender.com) ![Node.js](https://img.shields.io/badge/Node.js-Express%205-339933) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1) ![Socket.io](https://img.shields.io/badge/Socket.io-WebRTC-010101)
+
 **A peer-to-peer campus marketplace for course notes, used textbooks, lab hardware and peer tutoring.**
 
 **Live site: [edumarket-l3ck.onrender.com](https://edumarket-l3ck.onrender.com)** (free hosting, so the first visit can take up to a minute while it wakes up). Try it with any demo student account below.
@@ -276,7 +278,9 @@ npm start
 npm run test:e2e
 ```
 
-The test walks through guest browsing, registration, listing and approval, wishlist price drops, Q&A, multi-item checkout, PDF download, meetups, reviews, invoices, seller stats, live chat over Socket.io, admin group and dispute chats, tutoring bookings and ratings, recommendations, reports, disputes with refunds, ID verification and suspension. It changes data, so run `npm run db:setup` afterwards to reset.
+The test makes about 185 checks across every role: guest browsing, registration with an ID card, seller agreements, listing approval with file review, wishlist price drops, Q&A, multi-item checkout, PDF download, meetups, the **QR handover** (including wrong and reused codes), reviews, invoices, seller stats, live chat and group dispute chats over Socket.io, **video call signalling** (who may join, the time window, relaying offers), tutoring bookings and ratings, push subscriptions, the app manifest and service worker, recommendations, reports, refunds, ID verification and suspension. It changes data, so run `npm run db:setup` afterwards to reset.
+
+**On GitHub** the same tests run on every push and pull request (`.github/workflows/tests.yml`), against MySQL 8.4 in the same strict SQL mode as the live database, with production settings (`NODE_ENV=production`, uploads stored in MySQL). The badge at the top of this page shows the latest result.
 
 ---
 
