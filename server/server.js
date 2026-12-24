@@ -44,6 +44,11 @@ app.get('/media/images/:name', (req, res, next) => {
   if (!/^[\w.-]+$/.test(req.params.name)) return next();
   storage.send(res, `images/${req.params.name}`, { cache: 'public, max-age=31536000, immutable' }).catch(next);
 });
+// Demo listing pictures ship with the repository (storage/seed/images).
+app.get('/media/seed/images/:name', (req, res, next) => {
+  if (!/^[\w.-]+$/.test(req.params.name)) return next();
+  storage.send(res, `seed/images/${req.params.name}`, { cache: 'public, max-age=86400' }).catch(next);
+});
 app.use('/vendor/chart.js', express.static(nm('chart.js/dist')));
 app.use('/vendor/jsqr', express.static(nm('jsqr/dist')));
 app.use('/vendor/fonts/fraunces', express.static(nm('@fontsource-variable/fraunces')));

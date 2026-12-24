@@ -25,6 +25,7 @@ EduMarket is our Web & Internet Programming Lab project at Southeast University.
 - [Project structure](#project-structure)
 - [API overview](#api-overview)
 - [Testing](#testing)
+- [Demo images](#demo-images)
 - [Design notes](#design-notes)
 - [Team](#team)
 
@@ -288,9 +289,26 @@ The test makes about 185 checks across every role: guest browsing, registration 
 
 ---
 
+## Demo images
+
+The demo listings ship with pictures in `storage/seed/images` (800×600 JPEG):
+
+- **Notes:** the real first page of each demo PDF in `storage/seed/notes` (made by `scripts/make-sample-pdfs.js`).
+- **Textbooks:** original cover artwork drawn for this project. Each shows the book's title, authors and edition, but none is a publisher's cover.
+- **Hardware:** photos from Wikimedia Commons, used under their free licenses and fitted to 4:3 on a blurred copy of the photo. Each adapted picture is shared under the same license as its original:
+
+| Listing | Original file | Author | License |
+|---|---|---|---|
+| Arduino Uno R3 (`arduino-uno.jpg`) | [Arduino Uno - R3.jpg](https://commons.wikimedia.org/wiki/File:Arduino_Uno_-_R3.jpg) | SparkFun Electronics from Boulder, USA | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| Digital Multimeter DT-830B (`multimeter.jpg`) | [Yellowplastmultimeter.JPG](https://commons.wikimedia.org/wiki/File:Yellowplastmultimeter.JPG) | J S Khurmi (Jon Ascton at en.wikipedia) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| Breadboard kit (`breadboard-kit.jpg`) | [400 points breadboard.jpg](https://commons.wikimedia.org/wiki/File:400_points_breadboard.jpg) | oomlout | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) |
+| ESP32 Dev Board (`esp32-devboard.jpg`) | [ESP32 Espressif ESP-WROOM-32 Dev Board.jpg](https://commons.wikimedia.org/wiki/File:ESP32_Espressif_ESP-WROOM-32_Dev_Board.jpg) | Ubahnverleih | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+---
+
 ## Design notes
 
-The interface uses a plain, clean layout: white surfaces on a light gray background, one blue brand color, thin gray borders and the system font. Listings without a photo get a light tinted cover with an icon for their category (notes, textbooks, hardware). Shared components such as buttons, cards, inputs and badges are defined in `src/input.css`, and the colors are in `tailwind.config.js`.
+The interface uses a plain, clean layout: white surfaces on a light gray background, one blue brand color, thin gray borders and the system font. Listings without a photo (sellers can skip it) get a light tinted cover with an icon for their category (notes, textbooks, hardware). Shared components such as buttons, cards, inputs and badges are defined in `src/input.css`, and the colors are in `tailwind.config.js`.
 
 ---
 

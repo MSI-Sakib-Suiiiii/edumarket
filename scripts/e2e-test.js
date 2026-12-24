@@ -104,6 +104,12 @@ async function main() {
   check('price filter and sort work', cheap.data.every((l, i, a) => l.price <= 200 && (i === 0 || a[i - 1].price <= l.price)));
   const detail = await get('/api/listings/1');
   check('listing detail has seller, Q&A and reviews', detail.status === 200 && detail.data.seller && Array.isArray(detail.data.questions) && Array.isArray(detail.data.reviews));
+  check('every demo listing has a picture', all.data.every((l) => /^seed\/images\/[\w-]+\.jpg$/.test(l.image_path || '')));
+  const pic = await call('GET', `/media/${detail.data.image_path}`, { raw: true });
+  const picBytes = Buffer.from(await pic.arrayBuffer());
+  check('demo picture is served as a JPEG', pic.status === 200 && pic.headers.get('content-type') === 'image/jpeg' && picBytes[0] === 0xff && picBytes[1] === 0xd8);
+  const sneaky = await get('/media/seed/images/..%2F..%2F..%2F.env');
+  check('seed picture route rejects odd names', sneaky.status === 404);
   const preview = await call('GET', '/api/listings/1/preview', { raw: true });
   const previewPdf = await PDFDocument.load(Buffer.from(await preview.arrayBuffer()));
   check('watermarked preview is a 2-page PDF', preview.status === 200 && previewPdf.getPageCount() === 2);
